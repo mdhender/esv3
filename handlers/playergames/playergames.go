@@ -7,6 +7,7 @@ import (
 	"go.laravel.com/model"
 	"go.laravel.com/web"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -137,18 +138,42 @@ func Index(r *web.Request) *web.Response {
 	}
 
 	invitations := make([]models.GameInvitation, 0, len(rawInvitations))
+	invitedGameIDs := make([]int64, 0, len(rawInvitations))
+	seenInvitedGame := make(map[int64]struct{}, len(rawInvitations))
 	for _, inv := range rawInvitations {
 		if inv.Game != nil && inv.Game.Stage != models.GameStageArchived {
 			invitations = append(invitations, inv)
+			if _, seen := seenInvitedGame[inv.GameID]; !seen {
+				seenInvitedGame[inv.GameID] = struct{}{}
+				invitedGameIDs = append(invitedGameIDs, inv.GameID)
+			}
+		}
+	}
+
+	invitationSpecies := make(map[int64][]models.Species, len(invitedGameIDs))
+	if len(invitedGameIDs) > 0 {
+		speciesRows, err := model.Query[models.Species]().
+			WhereIn("game_id", invitedGameIDs).
+			WithCount("nations").
+			OrderBy("number").
+			OrderBy("id").
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		for _, sp := range speciesRows {
+			invitationSpecies[sp.GameID] = append(invitationSpecies[sp.GameID], sp)
 		}
 	}
 
 	return inertia.Render("Games/Index", inertia.Props{
-		"games":       filtered,
-		"stage":       string(activeStage),
-		"counts":      counts,
-		"invitations": invitations,
-		"now":         now,
+		"games":                   filtered,
+		"stage":                   string(activeStage),
+		"counts":                  counts,
+		"invitations":             invitations,
+		"invitation_species":      invitationSpecies,
+		"max_players_per_species": actions.MaxPlayersPerSpecies,
+		"now":                     now,
 	})
 }
 

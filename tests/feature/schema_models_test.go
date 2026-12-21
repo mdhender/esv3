@@ -161,7 +161,7 @@ func TestDomainModelGraphAndConstraints(t *testing.T) {
 		t.Fatalf("expected quantity 990 as of turn 3, got %d", asOfTurn3.Quantity)
 	}
 
-	species := models.Species{GameID: game.ID, Number: 1, Name: "Species 1", HomeStarID: star.ID}
+	species := models.Species{GameID: game.ID, Number: 1, Name: "Species 1", HomePlanetID: planet.ID}
 	if err := model.Create(ctx, &species); err != nil {
 		t.Fatalf("create species: %v", err)
 	}
@@ -196,8 +196,8 @@ func TestDomainModelGraphAndConstraints(t *testing.T) {
 		t.Fatalf("create item type: %v", err)
 	}
 
-	recipeMet := models.ItemRecipeInput{ItemTypeID: hdrv.ID, OreType: models.OreMetallics, PerTL: 25, Base: 0}
-	recipeNonMet := models.ItemRecipeInput{ItemTypeID: hdrv.ID, OreType: models.OreNonMetallics, PerTL: 20, Base: 0}
+	recipeMet := models.ItemRecipeInput{ItemTypeID: hdrv.ID, OreType: models.OreMetallics, PerTLHundredths: 2500, BaseHundredths: 0}
+	recipeNonMet := models.ItemRecipeInput{ItemTypeID: hdrv.ID, OreType: models.OreNonMetallics, PerTLHundredths: 2000, BaseHundredths: 0}
 	if err := model.Create(ctx, &recipeMet); err != nil {
 		t.Fatalf("create metallic recipe input: %v", err)
 	}

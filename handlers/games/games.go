@@ -150,8 +150,38 @@ func Show(r *web.Request) *web.Response {
 
 	game, err = model.Query[models.Game]().
 		WhereEq("id", game.ID).
+		With("default_nation_asset_template").
 		WithCount("stellia", "species", "nations", "entities", "turns").
 		First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	templates, err := model.Query[models.NationAssetTemplate]().
+		OrderBy("name").
+		OrderBy("id").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	speciesList, err := model.Query[models.Species]().
+		WhereEq("game_id", game.ID).
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	speciesMissingTemplate := 0
+	for _, sp := range speciesList {
+		if sp.NationAssetTemplateID == nil && game.DefaultNationAssetTemplateID == nil {
+			speciesMissingTemplate++
+		}
+	}
+
+	nationsMissingTemplate, err := model.Query[models.Nation]().
+		WhereEq("game_id", game.ID).
+		WhereNull("nation_asset_template_id").
+		Count(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -232,15 +262,18 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Gamemaster/Games/Show", inertia.Props{
-		"game":                     game,
-		"next_stage":               nextStage,
-		"gamemasters":              gamemasters,
-		"active_gamemasters_count": len(activeGMIDs),
-		"available_gamemasters":    availableGamemasters,
-		"players":                  players,
-		"invitations":              invitations,
-		"invitable_users":          invitableUsers,
-		"now":                      now,
+		"game":                           game,
+		"next_stage":                     nextStage,
+		"templates":                      templates,
+		"species_missing_template_count": speciesMissingTemplate,
+		"nations_missing_template_count": nationsMissingTemplate,
+		"gamemasters":                    gamemasters,
+		"active_gamemasters_count":       len(activeGMIDs),
+		"available_gamemasters":          availableGamemasters,
+		"players":                        players,
+		"invitations":                    invitations,
+		"invitable_users":                invitableUsers,
+		"now":                            now,
 	})
 }
 

@@ -83,9 +83,9 @@ type ImportPlanetRef struct {
 }
 
 type ImportSpecies struct {
-	Number   int64         `json:"number"`
-	Name     string        `json:"name"`
-	HomeStar ImportStarRef `json:"home_star"`
+	Number     int64           `json:"number"`
+	Name       string          `json:"name"`
+	HomePlanet ImportPlanetRef `json:"home_planet"`
 }
 
 type ImportNation struct {
@@ -193,7 +193,7 @@ func ValidateGameImportBundle(bundle GameImportBundle) error {
 	}
 
 	seenSpeciesNumbers := make(map[int64]struct{}, len(bundle.Species))
-	claimedHomeStars := make(map[starKey]struct{}, len(bundle.Species))
+	claimedHomePlanets := make(map[planetKey]struct{}, len(bundle.Species))
 	for _, sp := range bundle.Species {
 		if sp.Number < 1 || sp.Number > 99 {
 			return ImportError{Message: fmt.Sprintf("Species number %d must be between 1 and 99.", sp.Number)}
@@ -203,14 +203,20 @@ func ValidateGameImportBundle(bundle GameImportBundle) error {
 		}
 		seenSpeciesNumbers[sp.Number] = struct{}{}
 
-		sk := starKey{x: sp.HomeStar.X, y: sp.HomeStar.Y, z: sp.HomeStar.Z, sequence: sp.HomeStar.Sequence}
-		if _, ok := knownStars[sk]; !ok {
-			return ImportError{Message: fmt.Sprintf("Species %d references unknown home star (%d, %d, %d) sequence %d.", sp.Number, sk.x, sk.y, sk.z, sk.sequence)}
+		pk := planetKey{
+			x:        sp.HomePlanet.X,
+			y:        sp.HomePlanet.Y,
+			z:        sp.HomePlanet.Z,
+			sequence: sp.HomePlanet.Sequence,
+			orbit:    sp.HomePlanet.Orbit,
 		}
-		if _, dup := claimedHomeStars[sk]; dup {
-			return ImportError{Message: fmt.Sprintf("Home star (%d, %d, %d) sequence %d is claimed by more than one species.", sk.x, sk.y, sk.z, sk.sequence)}
+		if _, ok := knownPlanets[pk]; !ok {
+			return ImportError{Message: fmt.Sprintf("Species %d references unknown home planet (%d, %d, %d) star %d orbit %d.", sp.Number, pk.x, pk.y, pk.z, pk.sequence, pk.orbit)}
 		}
-		claimedHomeStars[sk] = struct{}{}
+		if _, dup := claimedHomePlanets[pk]; dup {
+			return ImportError{Message: fmt.Sprintf("Home planet (%d, %d, %d) star %d orbit %d is claimed by more than one species.", pk.x, pk.y, pk.z, pk.sequence, pk.orbit)}
+		}
+		claimedHomePlanets[pk] = struct{}{}
 	}
 
 	seenNationNumbers := make(map[int64]struct{}, len(bundle.Nations))
@@ -344,12 +350,18 @@ func ImportGameData(ctx context.Context, game *models.Game, bundle GameImportBun
 		}
 
 		for _, sp := range bundle.Species {
-			sk := starKey{x: sp.HomeStar.X, y: sp.HomeStar.Y, z: sp.HomeStar.Z, sequence: sp.HomeStar.Sequence}
+			pk := planetKey{
+				x:        sp.HomePlanet.X,
+				y:        sp.HomePlanet.Y,
+				z:        sp.HomePlanet.Z,
+				sequence: sp.HomePlanet.Sequence,
+				orbit:    sp.HomePlanet.Orbit,
+			}
 			species := models.Species{
-				GameID:     game.ID,
-				Number:     sp.Number,
-				Name:       strings.TrimSpace(sp.Name),
-				HomeStarID: starIDs[sk],
+				GameID:       game.ID,
+				Number:       sp.Number,
+				Name:         strings.TrimSpace(sp.Name),
+				HomePlanetID: planetIDs[pk],
 			}
 			if species.Name == "" {
 				species.Name = species.DefaultName()

@@ -13,6 +13,36 @@ export type GameStage = 'setup' | 'accepting_players' | 'running' | 'archived';
 
 export type GameInvitationStatus = 'pending' | 'accepted' | 'declined' | 'revoked';
 
+export interface NationAssetTemplate {
+    id: number;
+    name: string;
+    description: string | null;
+    payload: string;
+    uploaded_by: number | null;
+    created_at: string;
+    updated_at: string;
+    uploader?: User | null;
+}
+
+export interface NationTemplateSummary {
+    ships: number;
+    colonies: number;
+    population_units: number;
+    inventory_items: number;
+    farming_groups: number;
+}
+
+export interface TemplateUsageCounts {
+    games: number;
+    species: number;
+    nations: number;
+}
+
+export interface NationAssetTemplateRow extends NationAssetTemplate {
+    summary: NationTemplateSummary;
+    usage_counts: TemplateUsageCounts;
+}
+
 export interface Game {
     id: number;
     title: string;
@@ -20,9 +50,11 @@ export interface Game {
     stage: GameStage;
     seed1: string;
     seed2: string;
+    default_nation_asset_template_id: number | null;
     started_at: string;
     created_at: string;
     updated_at: string;
+    default_nation_asset_template?: NationAssetTemplate | null;
     gamemasters_count?: number;
     players_count?: number;
     stellia_count?: number;
@@ -122,10 +154,13 @@ export interface Species {
     game_id: number;
     number: number;
     name: string;
-    home_star_id: number;
+    home_planet_id: number;
+    nation_asset_template_id: number | null;
     created_at: string;
     updated_at: string;
-    home_star?: Star | null;
+    home_planet?: Planet | null;
+    nation_asset_template?: NationAssetTemplate | null;
+    nations_count?: number;
 }
 
 export interface Planet {
@@ -146,10 +181,12 @@ export interface Nation {
     number: number;
     name: string;
     home_planet_id: number;
+    nation_asset_template_id: number | null;
     created_at: string;
     updated_at: string;
     species?: Species | null;
     home_planet?: Planet | null;
+    nation_asset_template?: NationAssetTemplate | null;
     assignments?: NationAssignment[];
 }
 

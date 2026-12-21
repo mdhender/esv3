@@ -17,28 +17,32 @@ import (
 )
 
 type StoreSpecies struct {
-	Number     int64  `json:"number"`
-	Name       string `json:"name"`
-	HomeStarID int64  `json:"home_star_id"`
+	Number                int64  `json:"number"`
+	Name                  string `json:"name"`
+	HomePlanetID          int64  `json:"home_planet_id"`
+	NationAssetTemplateID *int64 `json:"nation_asset_template_id"`
 }
 
 func (f *StoreSpecies) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Number, rule.Required, rule.Min(1), rule.Max(99)),
 		rule.Field(&f.Name, rule.Max(255)),
-		rule.Field(&f.HomeStarID, rule.Required, model.Exists[models.Star]("id")),
+		rule.Field(&f.HomePlanetID, rule.Required, model.Exists[models.Planet]("id")),
+		rule.Field(&f.NationAssetTemplateID, model.Exists[models.NationAssetTemplate]("id")),
 	)
 }
 
 type UpdateSpecies struct {
-	Name       string `json:"name"`
-	HomeStarID int64  `json:"home_star_id"`
+	Name                  string `json:"name"`
+	HomePlanetID          int64  `json:"home_planet_id"`
+	NationAssetTemplateID *int64 `json:"nation_asset_template_id"`
 }
 
 func (f *UpdateSpecies) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Name, rule.Max(255)),
-		rule.Field(&f.HomeStarID, rule.Required, model.Exists[models.Star]("id")),
+		rule.Field(&f.HomePlanetID, rule.Required, model.Exists[models.Planet]("id")),
+		rule.Field(&f.NationAssetTemplateID, model.Exists[models.NationAssetTemplate]("id")),
 	)
 }
 
@@ -57,17 +61,21 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	species, err := actions.CreateSpecies(r, &game, form.Number, form.Name, form.HomeStarID)
+	species, err := actions.CreateSpecies(r, &game, form.Number, form.Name, form.HomePlanetID, form.NationAssetTemplateID)
 	if err != nil {
 		switch {
 		case errors.Is(err, actions.ErrGameArchivedReadOnly):
 			return web.Invalid("name", "Archived games cannot be modified.")
 		case errors.Is(err, actions.ErrSpeciesNumberTaken):
 			return web.Invalid("number", "That species number is already in use in this game.")
-		case errors.Is(err, actions.ErrHomeStarOutsideGame):
-			return web.Invalid("home_star_id", "Selected home star does not belong to this game.")
-		case errors.Is(err, actions.ErrHomeStarAlreadyClaimed):
-			return web.Invalid("home_star_id", "Selected home star is already assigned to another species.")
+		case errors.Is(err, actions.ErrHomePlanetOutsideGame):
+			return web.Invalid("home_planet_id", "Selected home planet does not belong to this game.")
+		case errors.Is(err, actions.ErrHomePlanetAlreadyClaimed):
+			return web.Invalid("home_planet_id", "Selected home planet is already assigned to another species.")
+		case errors.Is(err, actions.ErrTemplatesFrozen):
+			return web.Invalid("nation_asset_template_id", "Template choices are frozen once the game is running or archived.")
+		case errors.Is(err, actions.ErrTemplateNotFound):
+			return web.Invalid("nation_asset_template_id", "Selected nation asset template does not exist.")
 		default:
 			return web.Fail(err)
 		}
@@ -101,14 +109,18 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := actions.UpdateSpecies(r, &game, &species, form.Name, form.HomeStarID); err != nil {
+	if err := actions.UpdateSpecies(r, &game, &species, form.Name, form.HomePlanetID, form.NationAssetTemplateID); err != nil {
 		switch {
 		case errors.Is(err, actions.ErrGameArchivedReadOnly):
 			return web.Invalid("name", "Archived games cannot be modified.")
-		case errors.Is(err, actions.ErrHomeStarOutsideGame):
-			return web.Invalid("home_star_id", "Selected home star does not belong to this game.")
-		case errors.Is(err, actions.ErrHomeStarAlreadyClaimed):
-			return web.Invalid("home_star_id", "Selected home star is already assigned to another species.")
+		case errors.Is(err, actions.ErrHomePlanetOutsideGame):
+			return web.Invalid("home_planet_id", "Selected home planet does not belong to this game.")
+		case errors.Is(err, actions.ErrHomePlanetAlreadyClaimed):
+			return web.Invalid("home_planet_id", "Selected home planet is already assigned to another species.")
+		case errors.Is(err, actions.ErrTemplatesFrozen):
+			return web.Invalid("nation_asset_template_id", "Template choices are frozen once the game is running or archived.")
+		case errors.Is(err, actions.ErrTemplateNotFound):
+			return web.Invalid("nation_asset_template_id", "Selected nation asset template does not exist.")
 		default:
 			return web.Fail(err)
 		}

@@ -16,7 +16,9 @@ import (
 )
 
 type UpdateInvitation struct {
-	Status string `json:"status"`
+	Status        string `json:"status"`
+	SpeciesNumber *int64 `json:"species_number"`
+	NationName    string `json:"nation_name"`
 }
 
 func (f *UpdateInvitation) Rules() validation.Rules {
@@ -25,6 +27,8 @@ func (f *UpdateInvitation) Rules() validation.Rules {
 			string(models.GameInvitationAccepted),
 			string(models.GameInvitationDeclined),
 		)),
+		rule.Field(&f.SpeciesNumber, rule.Min(1), rule.Max(99)),
+		rule.Field(&f.NationName, rule.Max(255)),
 	)
 }
 
@@ -44,7 +48,12 @@ func Update(r *web.Request) *web.Response {
 	}
 
 	if form.Status == string(models.GameInvitationAccepted) {
-		if _, err := actions.AcceptGameInvitation(r, &invitation); err != nil {
+		if form.SpeciesNumber == nil {
+			return web.Invalid("species_number", "Select a starting species number to join this game.")
+		}
+
+		_, nation, err := actions.AcceptGameInvitation(r, &invitation, *form.SpeciesNumber, form.NationName)
+		if err != nil {
 			switch {
 			case errors.Is(err, actions.ErrInvitationClosed):
 				return web.Invalid("invitation", "This invitation is no longer pending.")
@@ -52,6 +61,10 @@ func Update(r *web.Request) *web.Response {
 				return web.Invalid("invitation", "This invitation has expired.")
 			case errors.Is(err, actions.ErrGameArchived):
 				return web.Invalid("invitation", "This game has been archived and is no longer accepting players.")
+			case errors.Is(err, actions.ErrSpeciesNotFound):
+				return web.Invalid("species_number", "Selected species does not exist in this game.")
+			case errors.Is(err, actions.ErrSpeciesFull):
+				return web.Invalid("species_number", fmt.Sprintf("Species %d already has the maximum of %d players. Please pick a different species.", *form.SpeciesNumber, actions.MaxPlayersPerSpecies))
 			default:
 				return web.Fail(err)
 			}
@@ -62,7 +75,7 @@ func Update(r *web.Request) *web.Response {
 			return web.Fail(err)
 		}
 
-		inertia.Flash(r, "status", fmt.Sprintf("Joined %q.", game.Title))
+		inertia.Flash(r, "status", fmt.Sprintf("Joined %q as %s.", game.Title, nation.Name))
 
 		return web.RedirectRoute("games.show", &game)
 	}

@@ -552,7 +552,11 @@ func BuildStelliumDetail(ctx context.Context, gameID int64, stellium models.Stel
 
 	homeDistances := make([]HomeStarDistance, 0, len(data.species))
 	for _, sp := range data.species {
-		star, ok := idx.starByID[sp.HomeStarID]
+		planet, ok := idx.planetByID[sp.HomePlanetID]
+		if !ok {
+			continue
+		}
+		star, ok := idx.starByID[planet.StarID]
 		if !ok {
 			continue
 		}
@@ -711,15 +715,19 @@ func indexClusterDataset(data clusterDataset) clusterIndex {
 		idx.depositsByPlanet[d.PlanetID] = append(idx.depositsByPlanet[d.PlanetID], d)
 	}
 	for _, sp := range data.species {
-		star, ok := idx.starByID[sp.HomeStarID]
+		planet, ok := idx.planetByID[sp.HomePlanetID]
 		if !ok {
 			continue
 		}
-		idx.speciesByStar[sp.HomeStarID] = ClaimedSpeciesRef{
+		star, ok := idx.starByID[planet.StarID]
+		if !ok {
+			continue
+		}
+		idx.speciesByStar[star.ID] = ClaimedSpeciesRef{
 			ID:           sp.ID,
 			Number:       sp.Number,
 			Name:         sp.Name,
-			HomeStarID:   sp.HomeStarID,
+			HomeStarID:   star.ID,
 			StarSequence: star.Sequence,
 		}
 		if st, ok := idx.stelliumByID[star.StelliumID]; ok {

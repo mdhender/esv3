@@ -14,6 +14,7 @@ import (
 	"app/handlers/gameclusterplanets"
 	"app/handlers/gameclusters"
 	"app/handlers/gameclusterstellia"
+	"app/handlers/gamedefaulttemplates"
 	"app/handlers/gamegamemasters"
 	"app/handlers/gameimports"
 	"app/handlers/gameinvitations"
@@ -28,6 +29,7 @@ import (
 	"app/handlers/playergames"
 	"app/handlers/playerinvitations"
 	"app/handlers/sessions"
+	"app/handlers/templates"
 	"app/handlers/welcome"
 )
 
@@ -59,12 +61,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 		})
 
 		route.Prefix("/gamemaster").Name("gamemaster.").Group(func(route *routing.Router) {
+			route.Get("/templates", templates.Index).Name("templates.index")
+			route.Post("/templates", templates.Store).Name("templates.store")
+			route.Delete("/templates/{template}", templates.Destroy).Name("templates.destroy")
+
 			route.Get("/games", games.Index).Name("games.index")
 			route.Get("/games/create", games.Create).Name("games.create")
 			route.Post("/games", games.Store).Name("games.store")
 			route.Get("/games/{game}", games.Show).Name("games.show")
 			route.Get("/games/{game}/edit", games.Edit).Name("games.edit")
 			route.Patch("/games/{game}", games.Update).Name("games.update")
+			route.Patch("/games/{game}/default-template", gamedefaulttemplates.Update).Name("games.default-template.update")
 
 			route.Get("/games/{game}/import", gameimports.Create).Name("games.import.create")
 			route.Post("/games/{game}/import", gameimports.Store).Name("games.import.store")

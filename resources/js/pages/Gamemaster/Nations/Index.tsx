@@ -2,12 +2,13 @@ import { Form, Head, Link } from '@inertiajs/react';
 
 import { GameStageBadge } from '../../../components/GameStageBadge';
 import { AppLayout } from '../../../layouts/AppLayout';
-import type { Game, Nation, Planet, Player, Species, Star } from '../../../types';
+import type { Game, Nation, NationAssetTemplate, Planet, Player, Species, Star } from '../../../types';
 
 interface IndexProps {
     game: Game;
     species: Species[];
     nations: Nation[];
+    templates: NationAssetTemplate[];
     stars: Star[];
     planets: Planet[];
     players: Player[];
@@ -40,7 +41,7 @@ export default function Index({
     game,
     species,
     nations,
-    stars,
+    templates,
     planets,
     players,
     current_turn_number,
@@ -48,9 +49,10 @@ export default function Index({
     next_nation_number,
 }: IndexProps) {
     const isArchived = game.stage === 'archived';
+    const canEditTemplates = game.stage === 'setup' || game.stage === 'accepting_players';
 
-    const claimedStarIDs = new Set(species.map((s) => s.home_star_id));
-    const availableStars = stars.filter((star) => !claimedStarIDs.has(star.id));
+    const claimedPlanetIDs = new Set(species.map((s) => s.home_planet_id));
+    const availablePlanets = planets.filter((planet) => !claimedPlanetIDs.has(planet.id));
 
     const nationCountBySpecies = new Map<number, number>();
     for (const nation of nations) {
@@ -122,9 +124,9 @@ export default function Index({
                         </dd>
                     </div>
                     <div className="rounded-xl border border-nebula/15 bg-void/60 px-4 py-3">
-                        <dt className="text-[11px] tracking-wider text-nebula uppercase">Open Home Stars</dt>
+                        <dt className="text-[11px] tracking-wider text-nebula uppercase">Open Home Planets</dt>
                         <dd className="mt-1 text-xl font-semibold text-starlight">
-                            {availableStars.length} / {stars.length}
+                            {availablePlanets.length} / {planets.length}
                         </dd>
                     </div>
                 </dl>
@@ -134,8 +136,8 @@ export default function Index({
                 <p className="font-mono text-xs tracking-wider text-telemetry">BIOSPHERE // SPECIES REGISTRY</p>
                 <h2 className="mt-2 font-display text-xl font-semibold text-starlight">Species</h2>
                 <p className="mt-1 text-sm text-nebula">
-                    Each species claims a unique home star in the cluster and serves as the origin for one or more
-                    nations.
+                    Each species claims a unique home planet in the cluster, inherits the game&apos;s default nation
+                    asset template unless overridden, and accepts up to 25 players.
                 </p>
 
                 {species.length === 0 ? (
@@ -146,6 +148,8 @@ export default function Index({
                     <ul className="mt-5 divide-y divide-nebula/15 overflow-hidden rounded-xl border border-nebula/15 bg-void/60">
                         {species.map((item) => {
                             const count = nationCountBySpecies.get(item.id) ?? 0;
+                            const effectiveTemplate =
+                                item.nation_asset_template ?? game.default_nation_asset_template ?? null;
 
                             return (
                                 <li
@@ -161,24 +165,81 @@ export default function Index({
                                                 {item.name}
                                             </span>
                                             <span className="rounded-full border border-nebula/25 bg-console px-2 py-0.5 font-mono text-[10px] text-nebula">
-                                                {count} {count === 1 ? 'Nation' : 'Nations'}
+                                                {count} / 25 {count === 1 ? 'Nation' : 'Nations'}
                                             </span>
+                                            {effectiveTemplate ? (
+                                                <span className="rounded-full border border-brass/35 bg-brass/10 px-2.5 py-0.5 font-mono text-[10px] text-brass-bright">
+                                                    {item.nation_asset_template
+                                                        ? `Override: ${item.nation_asset_template.name}`
+                                                        : `Default: ${effectiveTemplate.name}`}
+                                                </span>
+                                            ) : (
+                                                <span className="rounded-full border border-alert/40 bg-alert/10 px-2.5 py-0.5 font-mono text-[10px] text-alert">
+                                                    No Template
+                                                </span>
+                                            )}
                                         </div>
                                         <p className="mt-1 font-mono text-xs text-nebula">
-                                            Home Star: {formatStarLabel(item.home_star)}
+                                            Home Planet: {formatPlanetLabel(item.home_planet)}
                                         </p>
                                     </div>
 
-                                    {!isArchived && count === 0 && (
-                                        <Link
-                                            href={`/gamemaster/games/${game.id}/species/${item.id}`}
-                                            method="delete"
-                                            as="button"
-                                            className="cursor-pointer rounded-md border border-alert/40 bg-alert/10 px-3 py-1.5 font-mono text-xs font-medium text-alert transition-colors hover:border-alert hover:bg-alert/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alert"
-                                        >
-                                            Delete
-                                        </Link>
-                                    )}
+                                    <div className="flex flex-wrap items-center gap-2.5">
+                                        {canEditTemplates && (
+                                            <Form
+                                                action={`/gamemaster/games/${game.id}/species/${item.id}`}
+                                                method="patch"
+                                                className="flex flex-wrap items-center gap-2"
+                                            >
+                                                {({ processing }) => (
+                                                    <>
+                                                        <input type="hidden" name="name" value={item.name} />
+                                                        <input
+                                                            type="hidden"
+                                                            name="home_planet_id"
+                                                            value={item.home_planet_id}
+                                                        />
+                                                        <select
+                                                            aria-label={`Template override for ${item.name}`}
+                                                            name="nation_asset_template_id"
+                                                            defaultValue={item.nation_asset_template_id ?? ''}
+                                                            className="rounded-md border border-nebula/25 bg-console px-2.5 py-1.5 text-xs text-starlight focus:border-telemetry focus:outline-none"
+                                                        >
+                                                            <option value="">
+                                                                Use Game Default
+                                                                {game.default_nation_asset_template
+                                                                    ? ` (${game.default_nation_asset_template.name})`
+                                                                    : ''}
+                                                            </option>
+                                                            {templates.map((tmpl) => (
+                                                                <option key={tmpl.id} value={tmpl.id}>
+                                                                    {tmpl.name}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                        <button
+                                                            type="submit"
+                                                            disabled={processing}
+                                                            className="cursor-pointer rounded-md border border-telemetry/50 bg-telemetry/15 px-3 py-1.5 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 disabled:opacity-60"
+                                                        >
+                                                            Save
+                                                        </button>
+                                                    </>
+                                                )}
+                                            </Form>
+                                        )}
+
+                                        {!isArchived && count === 0 && (
+                                            <Link
+                                                href={`/gamemaster/games/${game.id}/species/${item.id}`}
+                                                method="delete"
+                                                as="button"
+                                                className="cursor-pointer rounded-md border border-alert/40 bg-alert/10 px-3 py-1.5 font-mono text-xs font-medium text-alert transition-colors hover:border-alert hover:bg-alert/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alert"
+                                            >
+                                                Delete
+                                            </Link>
+                                        )}
+                                    </div>
                                 </li>
                             );
                         })}
@@ -187,11 +248,11 @@ export default function Index({
 
                 {!isArchived && (
                     <div className="mt-6 border-t border-nebula/15 pt-5">
-                        {availableStars.length === 0 ? (
+                        {availablePlanets.length === 0 ? (
                             <p className="text-xs text-nebula">
-                                {stars.length === 0
-                                    ? 'This game has no stars yet. Add stellia and stars before creating species.'
-                                    : 'Every star in this game is already claimed as a species home star.'}
+                                {planets.length === 0
+                                    ? 'This game has no planets yet. Import or create planets before adding species.'
+                                    : 'Every planet in this game is already claimed as a species home planet.'}
                             </p>
                         ) : (
                             <Form
@@ -228,7 +289,7 @@ export default function Index({
                                                 )}
                                             </div>
 
-                                            <div className="sm:col-span-4">
+                                            <div className="sm:col-span-3">
                                                 <label
                                                     htmlFor="species-name"
                                                     className="block font-mono text-[11px] text-nebula"
@@ -251,40 +312,68 @@ export default function Index({
 
                                             <div className="sm:col-span-4">
                                                 <label
-                                                    htmlFor="species-home-star"
+                                                    htmlFor="species-home-planet"
                                                     className="block font-mono text-[11px] text-nebula"
                                                 >
-                                                    Home Star
+                                                    Home Planet
                                                 </label>
                                                 <select
-                                                    id="species-home-star"
-                                                    name="home_star_id"
-                                                    defaultValue={availableStars[0]?.id ?? ''}
+                                                    id="species-home-planet"
+                                                    name="home_planet_id"
+                                                    defaultValue={availablePlanets[0]?.id ?? ''}
                                                     required
                                                     className="mt-1 w-full rounded-lg border border-nebula/25 bg-void px-3 py-2 text-sm text-starlight focus:border-telemetry focus:outline-none"
                                                 >
-                                                    {availableStars.map((star) => (
-                                                        <option key={star.id} value={star.id}>
-                                                            {formatStarLabel(star)}
+                                                    {availablePlanets.map((planet) => (
+                                                        <option key={planet.id} value={planet.id}>
+                                                            {formatPlanetLabel(planet)}
                                                         </option>
                                                     ))}
                                                 </select>
-                                                {errors.home_star_id && (
+                                                {errors.home_planet_id && (
                                                     <p role="alert" className="mt-1 text-xs text-alert">
-                                                        {errors.home_star_id}
+                                                        {errors.home_planet_id}
                                                     </p>
                                                 )}
                                             </div>
 
-                                            <div className="flex items-end sm:col-span-2">
-                                                <button
-                                                    type="submit"
-                                                    disabled={processing}
-                                                    className="w-full cursor-pointer rounded-lg border border-telemetry/60 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 disabled:cursor-not-allowed disabled:opacity-60"
+                                            <div className="sm:col-span-3">
+                                                <label
+                                                    htmlFor="species-template"
+                                                    className="block font-mono text-[11px] text-nebula"
                                                 >
-                                                    {processing ? 'Adding...' : 'Add Species'}
-                                                </button>
+                                                    Template Override
+                                                </label>
+                                                <select
+                                                    id="species-template"
+                                                    name="nation_asset_template_id"
+                                                    defaultValue=""
+                                                    disabled={!canEditTemplates}
+                                                    className="mt-1 w-full rounded-lg border border-nebula/25 bg-void px-3 py-2 text-sm text-starlight focus:border-telemetry focus:outline-none disabled:opacity-60"
+                                                >
+                                                    <option value="">Use Game Default</option>
+                                                    {templates.map((tmpl) => (
+                                                        <option key={tmpl.id} value={tmpl.id}>
+                                                            {tmpl.name}
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                                {errors.nation_asset_template_id && (
+                                                    <p role="alert" className="mt-1 text-xs text-alert">
+                                                        {errors.nation_asset_template_id}
+                                                    </p>
+                                                )}
                                             </div>
+                                        </div>
+
+                                        <div className="flex justify-end">
+                                            <button
+                                                type="submit"
+                                                disabled={processing}
+                                                className="cursor-pointer rounded-lg border border-telemetry/60 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 disabled:cursor-not-allowed disabled:opacity-60"
+                                            >
+                                                {processing ? 'Adding...' : 'Add Species'}
+                                            </button>
                                         </div>
                                     </>
                                 )}
@@ -466,6 +555,15 @@ export default function Index({
                                                 {nation.species && (
                                                     <span className="rounded-full border border-telemetry/35 bg-telemetry/10 px-2.5 py-0.5 font-mono text-[11px] text-telemetry">
                                                         {nation.species.name}
+                                                    </span>
+                                                )}
+                                                {nation.nation_asset_template ? (
+                                                    <span className="rounded-full border border-brass/35 bg-brass/10 px-2.5 py-0.5 font-mono text-[11px] text-brass-bright">
+                                                        Template: {nation.nation_asset_template.name}
+                                                    </span>
+                                                ) : (
+                                                    <span className="rounded-full border border-alert/40 bg-alert/10 px-2.5 py-0.5 font-mono text-[11px] text-alert">
+                                                        No Template
                                                     </span>
                                                 )}
                                             </div>

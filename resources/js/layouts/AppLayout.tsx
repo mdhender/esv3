@@ -24,6 +24,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     const isDashboard = page.url === '/dashboard' || page.url.startsWith('/dashboard?');
     const isAdminGames = page.url.startsWith('/admin/games');
     const isGamemasterGames = page.url.startsWith('/gamemaster/games');
+    const isGamemasterTemplates = page.url.startsWith('/gamemaster/templates');
     const isPlayerGames = page.url === '/games' || page.url.startsWith('/games?') || page.url.startsWith('/games/');
 
     return (
@@ -92,16 +93,28 @@ export function AppLayout({ children }: { children: ReactNode }) {
                                 )}
 
                                 {user.is_gamemaster && !user.is_admin && (
-                                    <Link
-                                        href="/gamemaster/games"
-                                        className={`rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
-                                            isGamemasterGames
-                                                ? 'bg-console-raised text-telemetry'
-                                                : 'text-nebula hover:bg-console hover:text-starlight'
-                                        }`}
-                                    >
-                                        Manage Games
-                                    </Link>
+                                    <>
+                                        <Link
+                                            href="/gamemaster/games"
+                                            className={`rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
+                                                isGamemasterGames
+                                                    ? 'bg-console-raised text-telemetry'
+                                                    : 'text-nebula hover:bg-console hover:text-starlight'
+                                            }`}
+                                        >
+                                            Manage Games
+                                        </Link>
+                                        <Link
+                                            href="/gamemaster/templates"
+                                            className={`rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
+                                                isGamemasterTemplates
+                                                    ? 'bg-console-raised text-telemetry'
+                                                    : 'text-nebula hover:bg-console hover:text-starlight'
+                                            }`}
+                                        >
+                                            Templates
+                                        </Link>
+                                    </>
                                 )}
 
                                 {!user.is_admin && (

@@ -16,7 +16,7 @@ var (
 	ErrGameArchivedReadOnly     = errors.New("archived games cannot be modified")
 	ErrSpeciesNumberTaken       = errors.New("that species number is already in use in this game")
 	ErrHomeStarOutsideGame      = errors.New("selected home star does not belong to this game")
-	ErrHomeStarAlreadyClaimed   = errors.New("selected home star is already assigned to another species")
+	ErrHomePlanetAlreadyClaimed = errors.New("selected home planet is already assigned to another species")
 	ErrSpeciesHasNations        = errors.New("cannot delete a species that still has nations")
 	ErrSpeciesOutsideGame       = errors.New("selected species does not belong to this game")
 	ErrNationNumberTaken        = errors.New("that nation number is already in use in this game")
@@ -29,13 +29,29 @@ var (
 	ErrStartTurnBeforeActive    = errors.New("new assignment start turn must be after the current active assignment start turn")
 )
 
-func CreateSpecies(ctx context.Context, game *models.Game, number int64, name string, homeStarID int64) (models.Species, error) {
+func CreateSpecies(
+	ctx context.Context,
+	game *models.Game,
+	number int64,
+	name string,
+	homePlanetID int64,
+	templateID *int64,
+) (models.Species, error) {
 	if !game.IsActive() {
 		return models.Species{}, ErrGameArchivedReadOnly
 	}
 
-	if err := ensureStarInGame(ctx, game.ID, homeStarID); err != nil {
+	if err := ensurePlanetInGame(ctx, game.ID, homePlanetID); err != nil {
 		return models.Species{}, err
+	}
+
+	if templateID != nil {
+		if !game.CanEditTemplates() {
+			return models.Species{}, ErrTemplatesFrozen
+		}
+		if err := ensureTemplateExists(ctx, *templateID); err != nil {
+			return models.Species{}, err
+		}
 	}
 
 	numberTaken, err := model.Query[models.Species]().
@@ -49,22 +65,23 @@ func CreateSpecies(ctx context.Context, game *models.Game, number int64, name st
 		return models.Species{}, ErrSpeciesNumberTaken
 	}
 
-	starTaken, err := model.Query[models.Species]().
+	planetTaken, err := model.Query[models.Species]().
 		WhereEq("game_id", game.ID).
-		WhereEq("home_star_id", homeStarID).
+		WhereEq("home_planet_id", homePlanetID).
 		Exists(ctx)
 	if err != nil {
-		return models.Species{}, fmt.Errorf("check species home star: %w", err)
+		return models.Species{}, fmt.Errorf("check species home planet: %w", err)
 	}
-	if starTaken {
-		return models.Species{}, ErrHomeStarAlreadyClaimed
+	if planetTaken {
+		return models.Species{}, ErrHomePlanetAlreadyClaimed
 	}
 
 	species := models.Species{
-		GameID:     game.ID,
-		Number:     number,
-		Name:       strings.TrimSpace(name),
-		HomeStarID: homeStarID,
+		GameID:                game.ID,
+		Number:                number,
+		Name:                  strings.TrimSpace(name),
+		HomePlanetID:          homePlanetID,
+		NationAssetTemplateID: templateID,
 	}
 	if species.Name == "" {
 		species.Name = species.DefaultName()
@@ -77,26 +94,44 @@ func CreateSpecies(ctx context.Context, game *models.Game, number int64, name st
 	return species, nil
 }
 
-func UpdateSpecies(ctx context.Context, game *models.Game, species *models.Species, name string, homeStarID int64) error {
+func UpdateSpecies(
+	ctx context.Context,
+	game *models.Game,
+	species *models.Species,
+	name string,
+	homePlanetID int64,
+	templateID *int64,
+) error {
 	if !game.IsActive() {
 		return ErrGameArchivedReadOnly
 	}
 
-	if err := ensureStarInGame(ctx, game.ID, homeStarID); err != nil {
+	if err := ensurePlanetInGame(ctx, game.ID, homePlanetID); err != nil {
 		return err
 	}
 
-	if homeStarID != species.HomeStarID {
-		starTaken, err := model.Query[models.Species]().
+	if !sameInt64Ptr(species.NationAssetTemplateID, templateID) {
+		if !game.CanEditTemplates() {
+			return ErrTemplatesFrozen
+		}
+		if templateID != nil {
+			if err := ensureTemplateExists(ctx, *templateID); err != nil {
+				return err
+			}
+		}
+	}
+
+	if homePlanetID != species.HomePlanetID {
+		planetTaken, err := model.Query[models.Species]().
 			WhereEq("game_id", game.ID).
-			WhereEq("home_star_id", homeStarID).
+			WhereEq("home_planet_id", homePlanetID).
 			WhereNe("id", species.ID).
 			Exists(ctx)
 		if err != nil {
-			return fmt.Errorf("check species home star: %w", err)
+			return fmt.Errorf("check species home planet: %w", err)
 		}
-		if starTaken {
-			return ErrHomeStarAlreadyClaimed
+		if planetTaken {
+			return ErrHomePlanetAlreadyClaimed
 		}
 	}
 
@@ -106,8 +141,9 @@ func UpdateSpecies(ctx context.Context, game *models.Game, species *models.Speci
 	}
 
 	if err := model.Update(ctx, species, db.Values{
-		"name":         trimmedName,
-		"home_star_id": homeStarID,
+		"name":                     trimmedName,
+		"home_planet_id":           homePlanetID,
+		"nation_asset_template_id": templateID,
 	}); err != nil {
 		return fmt.Errorf("update species: %w", err)
 	}
@@ -137,17 +173,42 @@ func DeleteSpecies(ctx context.Context, game *models.Game, species *models.Speci
 	return nil
 }
 
-func CreateNation(ctx context.Context, game *models.Game, speciesID int64, number int64, name string, homePlanetID int64) (models.Nation, error) {
+func CreateNation(
+	ctx context.Context,
+	game *models.Game,
+	speciesID int64,
+	number int64,
+	name string,
+	homePlanetID int64,
+	templateID *int64,
+) (models.Nation, error) {
 	if !game.IsActive() {
 		return models.Nation{}, ErrGameArchivedReadOnly
 	}
 
-	if err := ensureSpeciesInGame(ctx, game.ID, speciesID); err != nil {
+	species, err := findSpeciesInGame(ctx, game.ID, speciesID)
+	if err != nil {
 		return models.Nation{}, err
 	}
 
 	if err := ensurePlanetInGame(ctx, game.ID, homePlanetID); err != nil {
 		return models.Nation{}, err
+	}
+
+	resolvedTemplateID := templateID
+	if resolvedTemplateID != nil {
+		if !game.CanEditTemplates() {
+			return models.Nation{}, ErrTemplatesFrozen
+		}
+		if err := ensureTemplateExists(ctx, *resolvedTemplateID); err != nil {
+			return models.Nation{}, err
+		}
+	} else if species.NationAssetTemplateID != nil {
+		id := *species.NationAssetTemplateID
+		resolvedTemplateID = &id
+	} else if game.DefaultNationAssetTemplateID != nil {
+		id := *game.DefaultNationAssetTemplateID
+		resolvedTemplateID = &id
 	}
 
 	numberTaken, err := model.Query[models.Nation]().
@@ -162,11 +223,12 @@ func CreateNation(ctx context.Context, game *models.Game, speciesID int64, numbe
 	}
 
 	nation := models.Nation{
-		GameID:       game.ID,
-		SpeciesID:    speciesID,
-		Number:       number,
-		Name:         strings.TrimSpace(name),
-		HomePlanetID: homePlanetID,
+		GameID:                game.ID,
+		SpeciesID:             speciesID,
+		Number:                number,
+		Name:                  strings.TrimSpace(name),
+		HomePlanetID:          homePlanetID,
+		NationAssetTemplateID: resolvedTemplateID,
 	}
 	if nation.Name == "" {
 		nation.Name = nation.DefaultName()
@@ -179,17 +241,36 @@ func CreateNation(ctx context.Context, game *models.Game, speciesID int64, numbe
 	return nation, nil
 }
 
-func UpdateNation(ctx context.Context, game *models.Game, nation *models.Nation, speciesID int64, name string, homePlanetID int64) error {
+func UpdateNation(
+	ctx context.Context,
+	game *models.Game,
+	nation *models.Nation,
+	speciesID int64,
+	name string,
+	homePlanetID int64,
+	templateID *int64,
+) error {
 	if !game.IsActive() {
 		return ErrGameArchivedReadOnly
 	}
 
-	if err := ensureSpeciesInGame(ctx, game.ID, speciesID); err != nil {
+	if _, err := findSpeciesInGame(ctx, game.ID, speciesID); err != nil {
 		return err
 	}
 
 	if err := ensurePlanetInGame(ctx, game.ID, homePlanetID); err != nil {
 		return err
+	}
+
+	if !sameInt64Ptr(nation.NationAssetTemplateID, templateID) {
+		if !game.CanEditTemplates() {
+			return ErrTemplatesFrozen
+		}
+		if templateID != nil {
+			if err := ensureTemplateExists(ctx, *templateID); err != nil {
+				return err
+			}
+		}
 	}
 
 	trimmedName := strings.TrimSpace(name)
@@ -198,9 +279,10 @@ func UpdateNation(ctx context.Context, game *models.Game, nation *models.Nation,
 	}
 
 	if err := model.Update(ctx, nation, db.Values{
-		"species_id":     speciesID,
-		"name":           trimmedName,
-		"home_planet_id": homePlanetID,
+		"species_id":               speciesID,
+		"name":                     trimmedName,
+		"home_planet_id":           homePlanetID,
+		"nation_asset_template_id": templateID,
 	}); err != nil {
 		return fmt.Errorf("update nation: %w", err)
 	}
@@ -349,19 +431,44 @@ func ensureStarInGame(ctx context.Context, gameID int64, starID int64) error {
 	return nil
 }
 
-func ensureSpeciesInGame(ctx context.Context, gameID int64, speciesID int64) error {
-	inGame, err := model.Query[models.Species]().
+func findSpeciesInGame(ctx context.Context, gameID int64, speciesID int64) (models.Species, error) {
+	species, err := model.Query[models.Species]().
 		WhereEq("id", speciesID).
 		WhereEq("game_id", gameID).
+		First(ctx)
+	if err != nil {
+		var notFound *db.NotFoundError
+		if errors.As(err, &notFound) {
+			return models.Species{}, ErrSpeciesOutsideGame
+		}
+		return models.Species{}, fmt.Errorf("verify species in game: %w", err)
+	}
+
+	return species, nil
+}
+
+func ensureTemplateExists(ctx context.Context, templateID int64) error {
+	exists, err := model.Query[models.NationAssetTemplate]().
+		WhereEq("id", templateID).
 		Exists(ctx)
 	if err != nil {
-		return fmt.Errorf("verify species in game: %w", err)
+		return fmt.Errorf("verify nation asset template: %w", err)
 	}
-	if !inGame {
-		return ErrSpeciesOutsideGame
+	if !exists {
+		return ErrTemplateNotFound
 	}
 
 	return nil
+}
+
+func sameInt64Ptr(a, b *int64) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return *a == *b
 }
 
 func ensurePlanetInGame(ctx context.Context, gameID int64, planetID int64) error {

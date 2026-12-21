@@ -13,8 +13,14 @@ import (
 	"app/models"
 )
 
+const MaxPlayersPerSpecies = 25
+
 var (
 	ErrInvalidStageTransition = errors.New("game cannot advance to the requested stage")
+	ErrSpeciesMissingTemplate = errors.New("every species must have a nation asset template assigned before accepting players")
+	ErrNationMissingTemplate  = errors.New("every nation must have a nation asset template assigned before starting the game")
+	ErrSpeciesNotFound        = errors.New("selected species does not exist in this game")
+	ErrSpeciesFull            = errors.New("selected species already has the maximum number of players")
 	ErrNotAGamemaster         = errors.New("selected user does not have the gamemaster role")
 	ErrGamemasterAlreadyAdded = errors.New("user is already an active gamemaster for this game")
 	ErrLastActiveGamemaster   = errors.New("a game must retain at least one active gamemaster")
@@ -51,6 +57,10 @@ func CreateGame(ctx context.Context, creator *models.User, title string, descrip
 			return fmt.Errorf("assign creator as gamemaster: %w", err)
 		}
 
+		if _, err := EnsureGameItemTypes(ctx, game.ID); err != nil {
+			return fmt.Errorf("seed game item types: %w", err)
+		}
+
 		return nil
 	})
 	if err != nil {
@@ -60,16 +70,125 @@ func CreateGame(ctx context.Context, creator *models.User, title string, descrip
 	return game, nil
 }
 
+func SetGameDefaultTemplate(ctx context.Context, game *models.Game, templateID *int64) error {
+	if !game.CanEditTemplates() {
+		return ErrTemplatesFrozen
+	}
+	if templateID != nil {
+		exists, err := model.Query[models.NationAssetTemplate]().
+			WhereEq("id", *templateID).
+			Exists(ctx)
+		if err != nil {
+			return fmt.Errorf("check nation asset template: %w", err)
+		}
+		if !exists {
+			return ErrTemplateNotFound
+		}
+	}
+
+	if err := model.Update(ctx, game, db.Values{
+		"default_nation_asset_template_id": templateID,
+	}); err != nil {
+		return fmt.Errorf("update game default template: %w", err)
+	}
+
+	return nil
+}
+
 func AdvanceGameStage(ctx context.Context, game *models.Game, next models.GameStage) error {
 	if !game.CanAdvanceTo(next) {
 		return ErrInvalidStageTransition
 	}
 
-	values := db.Values{"stage": next}
-	if next == models.GameStageRunning {
-		values["started_at"] = date.Now(ctx)
+	if next == models.GameStageAcceptingPlayers {
+		species, err := model.Query[models.Species]().
+			WhereEq("game_id", game.ID).
+			Get(ctx)
+		if err != nil {
+			return fmt.Errorf("load game species: %w", err)
+		}
+		for _, sp := range species {
+			if sp.NationAssetTemplateID == nil && game.DefaultNationAssetTemplateID == nil {
+				return ErrSpeciesMissingTemplate
+			}
+		}
 	}
 
+	if next == models.GameStageRunning {
+		nations, err := model.Query[models.Nation]().
+			WhereEq("game_id", game.ID).
+			OrderBy("number").
+			OrderBy("id").
+			Get(ctx)
+		if err != nil {
+			return fmt.Errorf("load game nations: %w", err)
+		}
+
+		templateIDSet := make(map[int64]struct{}, len(nations))
+		for _, n := range nations {
+			if n.NationAssetTemplateID == nil {
+				return ErrNationMissingTemplate
+			}
+			templateIDSet[*n.NationAssetTemplateID] = struct{}{}
+		}
+
+		return db.Transaction(ctx, func(ctx context.Context) error {
+			itemTypes, err := EnsureGameItemTypes(ctx, game.ID)
+			if err != nil {
+				return err
+			}
+
+			templatesByID := make(map[int64]models.NationAssetTemplate, len(templateIDSet))
+			if len(templateIDSet) > 0 {
+				ids := make([]int64, 0, len(templateIDSet))
+				for id := range templateIDSet {
+					ids = append(ids, id)
+				}
+				templates, err := model.Query[models.NationAssetTemplate]().
+					WhereIn("id", ids).
+					Get(ctx)
+				if err != nil {
+					return fmt.Errorf("load nation asset templates: %w", err)
+				}
+				for _, t := range templates {
+					templatesByID[t.ID] = t
+				}
+			}
+
+			for i := range nations {
+				nation := nations[i]
+				hasEntities, err := model.Query[models.EntityState]().
+					WhereEq("nation_id", nation.ID).
+					Exists(ctx)
+				if err != nil {
+					return fmt.Errorf("check existing nation entities: %w", err)
+				}
+				if hasEntities {
+					continue
+				}
+
+				tmpl, ok := templatesByID[*nation.NationAssetTemplateID]
+				if !ok {
+					return ErrTemplateNotFound
+				}
+				if err := MaterializeNationAssets(ctx, game, &nation, &tmpl, itemTypes); err != nil {
+					return err
+				}
+			}
+
+			values := db.Values{
+				"stage":      next,
+				"started_at": date.Now(ctx),
+			}
+			if err := model.Update(ctx, game, values); err != nil {
+				return fmt.Errorf("advance game stage: %w", err)
+			}
+
+			return nil
+		})
+	}
+
+	values := db.Values{"stage": next}
 	if err := model.Update(ctx, game, values); err != nil {
 		return fmt.Errorf("advance game stage: %w", err)
 	}
@@ -207,26 +326,54 @@ func RevokeGameInvitation(ctx context.Context, invitation *models.GameInvitation
 	return nil
 }
 
-func AcceptGameInvitation(ctx context.Context, invitation *models.GameInvitation) (models.Player, error) {
+func AcceptGameInvitation(
+	ctx context.Context,
+	invitation *models.GameInvitation,
+	speciesNumber int64,
+	nationName string,
+) (models.Player, models.Nation, error) {
 	if invitation.Status != models.GameInvitationPending {
-		return models.Player{}, ErrInvitationClosed
+		return models.Player{}, models.Nation{}, ErrInvitationClosed
 	}
 
 	now := date.Now(ctx)
 	if !now.Before(invitation.ExpiresAt) {
-		return models.Player{}, ErrInvitationExpired
+		return models.Player{}, models.Nation{}, ErrInvitationExpired
 	}
 
 	game, err := model.Find[models.Game](ctx, invitation.GameID)
 	if err != nil {
-		return models.Player{}, fmt.Errorf("load invited game: %w", err)
+		return models.Player{}, models.Nation{}, fmt.Errorf("load invited game: %w", err)
 	}
 	if game.Stage == models.GameStageArchived {
-		return models.Player{}, ErrGameArchived
+		return models.Player{}, models.Nation{}, ErrGameArchived
 	}
 
 	var player models.Player
+	var nation models.Nation
 	err = db.Transaction(ctx, func(ctx context.Context) error {
+		species, err := model.Query[models.Species]().
+			WhereEq("game_id", game.ID).
+			WhereEq("number", speciesNumber).
+			First(ctx)
+		if err != nil {
+			var notFound *db.NotFoundError
+			if errors.As(err, &notFound) {
+				return ErrSpeciesNotFound
+			}
+			return fmt.Errorf("load selected species: %w", err)
+		}
+
+		speciesNationCount, err := model.Query[models.Nation]().
+			WhereEq("species_id", species.ID).
+			Count(ctx)
+		if err != nil {
+			return fmt.Errorf("count species nations: %w", err)
+		}
+		if speciesNationCount >= MaxPlayersPerSpecies {
+			return ErrSpeciesFull
+		}
+
 		existing, err := model.Query[models.Player]().
 			WhereEq("game_id", invitation.GameID).
 			WhereEq("user_id", invitation.UserID).
@@ -254,6 +401,53 @@ func AcceptGameInvitation(ctx context.Context, invitation *models.GameInvitation
 			}
 		}
 
+		nextNationNumber := int64(1)
+		latestNation, err := model.Query[models.Nation]().
+			WhereEq("game_id", game.ID).
+			OrderByDesc("number").
+			First(ctx)
+		if err == nil {
+			nextNationNumber = latestNation.Number + 1
+		} else {
+			var notFound *db.NotFoundError
+			if !errors.As(err, &notFound) {
+				return fmt.Errorf("determine next nation number: %w", err)
+			}
+		}
+
+		var assignedTemplateID *int64
+		if species.NationAssetTemplateID != nil {
+			id := *species.NationAssetTemplateID
+			assignedTemplateID = &id
+		} else if game.DefaultNationAssetTemplateID != nil {
+			id := *game.DefaultNationAssetTemplateID
+			assignedTemplateID = &id
+		}
+
+		nation = models.Nation{
+			GameID:                game.ID,
+			SpeciesID:             species.ID,
+			Number:                nextNationNumber,
+			Name:                  nationName,
+			HomePlanetID:          species.HomePlanetID,
+			NationAssetTemplateID: assignedTemplateID,
+		}
+		if nation.Name == "" {
+			nation.Name = nation.DefaultName()
+		}
+		if err := model.Create(ctx, &nation); err != nil {
+			return fmt.Errorf("create nation for joining player: %w", err)
+		}
+
+		assignment := models.NationAssignment{
+			NationID:  nation.ID,
+			PlayerID:  player.ID,
+			StartTurn: 0,
+		}
+		if err := model.Create(ctx, &assignment); err != nil {
+			return fmt.Errorf("assign nation to joining player: %w", err)
+		}
+
 		if err := model.Update(ctx, invitation, db.Values{
 			"status":       models.GameInvitationAccepted,
 			"responded_at": &now,
@@ -264,10 +458,10 @@ func AcceptGameInvitation(ctx context.Context, invitation *models.GameInvitation
 		return nil
 	})
 	if err != nil {
-		return models.Player{}, err
+		return models.Player{}, models.Nation{}, err
 	}
 
-	return player, nil
+	return player, nation, nil
 }
 
 func DeclineGameInvitation(ctx context.Context, invitation *models.GameInvitation) error {

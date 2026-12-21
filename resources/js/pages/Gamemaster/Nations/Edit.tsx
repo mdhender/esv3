@@ -2,13 +2,14 @@ import { Form, Head, Link } from '@inertiajs/react';
 
 import { GameStageBadge } from '../../../components/GameStageBadge';
 import { AppLayout } from '../../../layouts/AppLayout';
-import type { Game, Nation, Planet, Species, Star } from '../../../types';
+import type { Game, Nation, NationAssetTemplate, Planet, Species, Star } from '../../../types';
 
 interface EditProps {
     game: Game;
     nation: Nation;
     species: Species[];
     planets: Planet[];
+    templates: NationAssetTemplate[];
 }
 
 function formatStarLabel(star?: Star | null): string {
@@ -31,7 +32,8 @@ function formatPlanetLabel(planet?: Planet | null): string {
     return `${starText} · Orbit ${planet.orbit} (Hab ${planet.habitability})`;
 }
 
-export default function Edit({ game, nation, species, planets }: EditProps) {
+export default function Edit({ game, nation, species, planets, templates }: EditProps) {
+    const canEditTemplates = game.stage === 'setup' || game.stage === 'accepting_players';
     return (
         <AppLayout>
             <Head>
@@ -133,6 +135,39 @@ export default function Edit({ game, nation, species, planets }: EditProps) {
                                 {errors.home_planet_id && (
                                     <p role="alert" className="mt-1.5 text-xs text-alert">
                                         {errors.home_planet_id}
+                                    </p>
+                                )}
+                            </div>
+
+                            <div>
+                                <label
+                                    htmlFor="nation_asset_template_id"
+                                    className="block font-mono text-xs font-medium text-starlight"
+                                >
+                                    Nation Asset Template
+                                </label>
+                                <select
+                                    id="nation_asset_template_id"
+                                    name="nation_asset_template_id"
+                                    defaultValue={nation.nation_asset_template_id ?? ''}
+                                    disabled={!canEditTemplates}
+                                    className="mt-1.5 w-full rounded-lg border border-nebula/25 bg-void px-3.5 py-2.5 text-sm text-starlight focus:border-brass focus:outline-none disabled:opacity-60"
+                                >
+                                    <option value="">None</option>
+                                    {templates.map((tmpl) => (
+                                        <option key={tmpl.id} value={tmpl.id}>
+                                            {tmpl.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                {!canEditTemplates && (
+                                    <p className="mt-1 font-mono text-[11px] text-nebula">
+                                        Template selection is frozen once the game is running or archived.
+                                    </p>
+                                )}
+                                {errors.nation_asset_template_id && (
+                                    <p role="alert" className="mt-1.5 text-xs text-alert">
+                                        {errors.nation_asset_template_id}
                                     </p>
                                 )}
                             </div>

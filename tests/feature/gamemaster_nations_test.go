@@ -53,16 +53,16 @@ func TestGamemasterCanManageSpeciesAndNations(t *testing.T) {
 	game := createManagedGame(t, client, &gm, "Founding Era", models.GameStageSetup)
 	otherGame := createManagedGame(t, client, &gm, "Other Era", models.GameStageSetup)
 
-	_, star1, planet1 := createStarSystem(t, client, &game, 0, 0, 0)
-	_, star2, planet2 := createStarSystem(t, client, &game, 1, 0, 0)
-	_, otherStar, otherPlanet := createStarSystem(t, client, &otherGame, 9, 9, 9)
+	_, _, planet1 := createStarSystem(t, client, &game, 0, 0, 0)
+	_, _, planet2 := createStarSystem(t, client, &game, 1, 0, 0)
+	_, _, otherPlanet := createStarSystem(t, client, &otherGame, 9, 9, 9)
 
 	// Create species 1 with explicit name.
 	client.ActingAs(&gm).
 		Post(fmt.Sprintf("/gamemaster/games/%d/species", game.ID), url.Values{
-			"number":       {"1"},
-			"name":         {"Terrans"},
-			"home_star_id": {fmt.Sprintf("%d", star1.ID)},
+			"number":         {"1"},
+			"name":           {"Terrans"},
+			"home_planet_id": {fmt.Sprintf("%d", planet1.ID)},
 		}).
 		AssertRedirect(fmt.Sprintf("/gamemaster/games/%d/nations", game.ID))
 
@@ -70,38 +70,38 @@ func TestGamemasterCanManageSpeciesAndNations(t *testing.T) {
 	client.ActingAs(&gm).
 		From(fmt.Sprintf("/gamemaster/games/%d/nations", game.ID)).
 		Post(fmt.Sprintf("/gamemaster/games/%d/species", game.ID), url.Values{
-			"number":       {"1"},
-			"name":         {"Duplicate"},
-			"home_star_id": {fmt.Sprintf("%d", star2.ID)},
+			"number":         {"1"},
+			"name":           {"Duplicate"},
+			"home_planet_id": {fmt.Sprintf("%d", planet2.ID)},
 		}).
 		AssertRedirectBackWithErrors("number")
 
-	// Duplicate home star rejected.
+	// Duplicate home planet rejected.
 	client.ActingAs(&gm).
 		From(fmt.Sprintf("/gamemaster/games/%d/nations", game.ID)).
 		Post(fmt.Sprintf("/gamemaster/games/%d/species", game.ID), url.Values{
-			"number":       {"2"},
-			"name":         {"Claimed Star"},
-			"home_star_id": {fmt.Sprintf("%d", star1.ID)},
+			"number":         {"2"},
+			"name":           {"Claimed Planet"},
+			"home_planet_id": {fmt.Sprintf("%d", planet1.ID)},
 		}).
-		AssertRedirectBackWithErrors("home_star_id")
+		AssertRedirectBackWithErrors("home_planet_id")
 
-	// Cross-game star rejected.
+	// Cross-game planet rejected.
 	client.ActingAs(&gm).
 		From(fmt.Sprintf("/gamemaster/games/%d/nations", game.ID)).
 		Post(fmt.Sprintf("/gamemaster/games/%d/species", game.ID), url.Values{
-			"number":       {"2"},
-			"name":         {"Foreign Star"},
-			"home_star_id": {fmt.Sprintf("%d", otherStar.ID)},
+			"number":         {"2"},
+			"name":           {"Foreign Planet"},
+			"home_planet_id": {fmt.Sprintf("%d", otherPlanet.ID)},
 		}).
-		AssertRedirectBackWithErrors("home_star_id")
+		AssertRedirectBackWithErrors("home_planet_id")
 
 	// Create species 2 with blank name -> defaults to "Species 2".
 	client.ActingAs(&gm).
 		Post(fmt.Sprintf("/gamemaster/games/%d/species", game.ID), url.Values{
-			"number":       {"2"},
-			"name":         {""},
-			"home_star_id": {fmt.Sprintf("%d", star2.ID)},
+			"number":         {"2"},
+			"name":           {""},
+			"home_planet_id": {fmt.Sprintf("%d", planet2.ID)},
 		}).
 		AssertRedirect(fmt.Sprintf("/gamemaster/games/%d/nations", game.ID))
 
@@ -118,8 +118,8 @@ func TestGamemasterCanManageSpeciesAndNations(t *testing.T) {
 	// Update species 2 name.
 	client.ActingAs(&gm).
 		Patch(fmt.Sprintf("/gamemaster/games/%d/species/%d", game.ID, species2.ID), url.Values{
-			"name":         {"Aurelians"},
-			"home_star_id": {fmt.Sprintf("%d", star2.ID)},
+			"name":           {"Aurelians"},
+			"home_planet_id": {fmt.Sprintf("%d", planet2.ID)},
 		}).
 		AssertRedirect(fmt.Sprintf("/gamemaster/games/%d/nations", game.ID))
 
@@ -212,9 +212,9 @@ func TestGamemasterCanAssignReassignAndEndNationAssignments(t *testing.T) {
 	inactiveUser := client.Create(factories.User)
 
 	game := createManagedGame(t, client, &gm, "Command Roster", models.GameStageAcceptingPlayers)
-	_, star, planet := createStarSystem(t, client, &game, 0, 0, 0)
+	_, _, planet := createStarSystem(t, client, &game, 0, 0, 0)
 
-	species := models.Species{GameID: game.ID, Number: 1, Name: "Terrans", HomeStarID: star.ID}
+	species := models.Species{GameID: game.ID, Number: 1, Name: "Terrans", HomePlanetID: planet.ID}
 	if err := model.Create(client.Context(), &species); err != nil {
 		t.Fatalf("create species: %v", err)
 	}

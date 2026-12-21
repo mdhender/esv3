@@ -133,15 +133,18 @@ const (
 type Game struct {
 	model.Model
 
-	ID          int64     `json:"id"`
-	Title       string    `json:"title"`
-	Description *string   `json:"description"`
-	Stage       GameStage `json:"stage" db:",default"`
-	Seed1       Seed      `json:"seed1" db:",default"`
-	Seed2       Seed      `json:"seed2" db:",default"`
-	StartedAt   time.Time `json:"started_at" db:",default"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID                           int64     `json:"id"`
+	Title                        string    `json:"title"`
+	Description                  *string   `json:"description"`
+	Stage                        GameStage `json:"stage" db:",default"`
+	Seed1                        Seed      `json:"seed1" db:",default"`
+	Seed2                        Seed      `json:"seed2" db:",default"`
+	DefaultNationAssetTemplateID *int64    `json:"default_nation_asset_template_id"`
+	StartedAt                    time.Time `json:"started_at" db:",default"`
+	CreatedAt                    time.Time `json:"created_at"`
+	UpdatedAt                    time.Time `json:"updated_at"`
+
+	DefaultNationAssetTemplate *NationAssetTemplate `json:"default_nation_asset_template,omitzero" model:"belongs_to,foreign_key=default_nation_asset_template_id"`
 
 	Gamemasters     []GameGamemaster `json:"gamemasters,omitzero" model:"has_many"`
 	Players         []Player         `json:"players,omitzero" model:"has_many"`
@@ -183,6 +186,10 @@ func (g Game) CanAdvanceTo(next GameStage) bool {
 
 func (g Game) IsActive() bool {
 	return g.Stage != GameStageArchived
+}
+
+func (g Game) CanEditTemplates() bool {
+	return g.Stage == GameStageSetup || g.Stage == GameStageAcceptingPlayers
 }
 
 func AdministerGames() auth.Ability[User] {

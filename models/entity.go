@@ -22,14 +22,16 @@ type Entity struct {
 	ID          int64      `json:"id"`
 	GameID      int64      `json:"game_id"`
 	Kind        EntityKind `json:"kind"`
+	TechLevel   int64      `json:"tech_level" db:",default"`
 	CreatedTurn int64      `json:"created_turn"`
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 
-	Game        *Game              `json:"game,omitzero" model:"belongs_to"`
-	States      []EntityState      `json:"states,omitzero" model:"has_many"`
-	Populations []EntityPopulation `json:"populations,omitzero" model:"has_many"`
-	Inventories []EntityInventory  `json:"inventories,omitzero" model:"has_many"`
+	Game          *Game              `json:"game,omitzero" model:"belongs_to"`
+	States        []EntityState      `json:"states,omitzero" model:"has_many"`
+	Populations   []EntityPopulation `json:"populations,omitzero" model:"has_many"`
+	Inventories   []EntityInventory  `json:"inventories,omitzero" model:"has_many"`
+	FarmingGroups []FarmingGroup     `json:"farming_groups,omitzero" model:"has_many"`
 }
 
 func (e Entity) CanMove() bool {
@@ -38,6 +40,19 @@ func (e Entity) CanMove() bool {
 
 func (e Entity) AllowsExternalStorage() bool {
 	return e.Kind == EntityKindOpenSurfaceColony
+}
+
+func (e Entity) DefaultRing() int64 {
+	switch e.Kind {
+	case EntityKindOpenSurfaceColony, EntityKindEnclosedSurfaceColony:
+		return 1
+	case EntityKindEnclosedOrbitalColony:
+		return 2
+	case EntityKindShip:
+		return 3
+	default:
+		return 1
+	}
 }
 
 func (e Entity) DefaultName() string {
@@ -125,4 +140,31 @@ type EntityInventory struct {
 
 func (EntityInventory) TableName() string {
 	return "entity_inventories"
+}
+
+type FarmingGroup struct {
+	model.Model
+
+	ID        int64     `json:"id"`
+	EntityID  int64     `json:"entity_id"`
+	StartTurn int64     `json:"start_turn"`
+	Number    int64     `json:"number"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	Entity *Entity            `json:"entity,omitzero" model:"belongs_to"`
+	Units  []FarmingGroupUnit `json:"units,omitzero" model:"has_many"`
+}
+
+type FarmingGroupUnit struct {
+	model.Model
+
+	ID             int64     `json:"id"`
+	FarmingGroupID int64     `json:"farming_group_id"`
+	TechLevel      int64     `json:"tech_level"`
+	Quantity       int64     `json:"quantity"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+
+	FarmingGroup *FarmingGroup `json:"farming_group,omitzero" model:"belongs_to"`
 }

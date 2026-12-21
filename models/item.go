@@ -65,17 +65,17 @@ func (i ItemType) Volume(techLevel int64) int64 {
 type ItemRecipeInput struct {
 	model.Model
 
-	ID         int64     `json:"id"`
-	ItemTypeID int64     `json:"item_type_id"`
-	OreType    OreType   `json:"ore_type"`
-	PerTL      int64     `json:"per_tl"`
-	Base       int64     `json:"base"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID              int64     `json:"id"`
+	ItemTypeID      int64     `json:"item_type_id"`
+	OreType         OreType   `json:"ore_type"`
+	PerTLHundredths int64     `json:"per_tl_hundredths"`
+	BaseHundredths  int64     `json:"base_hundredths"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 
 	ItemType *ItemType `json:"item_type,omitzero" model:"belongs_to"`
 }
 
-func (r ItemRecipeInput) Required(techLevel int64) int64 {
-	return r.PerTL*techLevel + r.Base
+func (r ItemRecipeInput) RequiredHundredths(techLevel int64) int64 {
+	return r.PerTLHundredths*techLevel + r.BaseHundredths
 }

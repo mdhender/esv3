@@ -173,6 +173,17 @@ func TestPlayerCanAcceptAndDeclineGameInvitations(t *testing.T) {
 	declineGame := createManagedGame(t, client, &gm, "Declined", models.GameStageAcceptingPlayers)
 	reactivateGame := createManagedGame(t, client, &gm, "Returning", models.GameStageRunning)
 
+	_, _, joinPlanet := createStarSystem(t, client, &joinGame, 0, 0, 0)
+	joinSpecies := models.Species{GameID: joinGame.ID, Number: 1, Name: "Terrans", HomePlanetID: joinPlanet.ID}
+	if err := model.Create(client.Context(), &joinSpecies); err != nil {
+		t.Fatalf("create join species: %v", err)
+	}
+	_, _, reactivatePlanet := createStarSystem(t, client, &reactivateGame, 1, 0, 0)
+	reactivateSpecies := models.Species{GameID: reactivateGame.ID, Number: 1, Name: "Returners", HomePlanetID: reactivatePlanet.ID}
+	if err := model.Create(client.Context(), &reactivateSpecies); err != nil {
+		t.Fatalf("create reactivate species: %v", err)
+	}
+
 	now := date.Now(client.Context())
 	acceptInv := invitePlayer(t, client, &joinGame, &playerUser, &gm, models.GameInvitationPending, now.Add(48*time.Hour))
 	declineInv := invitePlayer(t, client, &declineGame, &playerUser, &gm, models.GameInvitationPending, now.Add(48*time.Hour))
@@ -182,12 +193,25 @@ func TestPlayerCanAcceptAndDeclineGameInvitations(t *testing.T) {
 
 	// Another user cannot respond to someone else's invitation.
 	client.ActingAs(&otherUser).
-		Patch(fmt.Sprintf("/game-invitations/%d", acceptInv.ID), url.Values{"status": {"accepted"}}).
+		Patch(fmt.Sprintf("/game-invitations/%d", acceptInv.ID), url.Values{
+			"status":         {"accepted"},
+			"species_number": {"1"},
+		}).
 		AssertNotFound()
 
-	// Accept creates a player record and redirects to the game screen.
+	// Accepting without selecting a species number is rejected.
 	client.ActingAs(&playerUser).
+		From("/games").
 		Patch(fmt.Sprintf("/game-invitations/%d", acceptInv.ID), url.Values{"status": {"accepted"}}).
+		AssertRedirectBackWithErrors("species_number")
+
+	// Accept creates a player record, nation, and assignment and redirects to the game screen.
+	client.ActingAs(&playerUser).
+		Patch(fmt.Sprintf("/game-invitations/%d", acceptInv.ID), url.Values{
+			"status":         {"accepted"},
+			"species_number": {"1"},
+			"nation_name":    {"Vanguard Republic"},
+		}).
 		AssertRedirect(fmt.Sprintf("/games/%d", joinGame.ID))
 
 	reloadedAccept, err := model.Find[models.GameInvitation](client.Context(), acceptInv.ID)
@@ -209,10 +233,24 @@ func TestPlayerCanAcceptAndDeclineGameInvitations(t *testing.T) {
 		t.Fatalf("expected newly joined player to be active")
 	}
 
+	joinedNation, err := model.Query[models.Nation]().
+		WhereEq("game_id", joinGame.ID).
+		WhereEq("species_id", joinSpecies.ID).
+		First(client.Context())
+	if err != nil {
+		t.Fatalf("load auto-created nation: %v", err)
+	}
+	if joinedNation.Name != "Vanguard Republic" || joinedNation.HomePlanetID != joinPlanet.ID {
+		t.Fatalf("unexpected auto-created nation: %+v", joinedNation)
+	}
+
 	// Re-accepting an already accepted invitation is rejected.
 	client.ActingAs(&playerUser).
 		From("/games").
-		Patch(fmt.Sprintf("/game-invitations/%d", acceptInv.ID), url.Values{"status": {"accepted"}}).
+		Patch(fmt.Sprintf("/game-invitations/%d", acceptInv.ID), url.Values{
+			"status":         {"accepted"},
+			"species_number": {"1"},
+		}).
 		AssertRedirectBackWithErrors("invitation")
 
 	// Decline marks invitation declined without creating a player.
@@ -241,7 +279,10 @@ func TestPlayerCanAcceptAndDeclineGameInvitations(t *testing.T) {
 
 	// Accepting a re-invitation reactivates an existing inactive player row.
 	client.ActingAs(&playerUser).
-		Patch(fmt.Sprintf("/game-invitations/%d", reactivateInv.ID), url.Values{"status": {"accepted"}}).
+		Patch(fmt.Sprintf("/game-invitations/%d", reactivateInv.ID), url.Values{
+			"status":         {"accepted"},
+			"species_number": {"1"},
+		}).
 		AssertRedirect(fmt.Sprintf("/games/%d", reactivateGame.ID))
 
 	reloadedPlayer, err := model.Find[models.Player](client.Context(), deactivatedPlayer.ID)
@@ -267,12 +308,18 @@ func TestExpiredOrArchivedInvitationsCannotBeAccepted(t *testing.T) {
 
 	client.ActingAs(&playerUser).
 		From("/games").
-		Patch(fmt.Sprintf("/game-invitations/%d", expiredInv.ID), url.Values{"status": {"accepted"}}).
+		Patch(fmt.Sprintf("/game-invitations/%d", expiredInv.ID), url.Values{
+			"status":         {"accepted"},
+			"species_number": {"1"},
+		}).
 		AssertRedirectBackWithErrors("invitation")
 
 	client.ActingAs(&playerUser).
 		From("/games").
-		Patch(fmt.Sprintf("/game-invitations/%d", archivedInv.ID), url.Values{"status": {"accepted"}}).
+		Patch(fmt.Sprintf("/game-invitations/%d", archivedInv.ID), url.Values{
+			"status":         {"accepted"},
+			"species_number": {"1"},
+		}).
 		AssertRedirectBackWithErrors("invitation")
 }
 
@@ -297,7 +344,7 @@ func TestPlayerCanViewEnrolledGameAndUpdatePreferences(t *testing.T) {
 	if err := model.Create(client.Context(), &planet); err != nil {
 		t.Fatalf("create planet: %v", err)
 	}
-	species := models.Species{GameID: game.ID, Number: 1, Name: "Terrans", HomeStarID: star.ID}
+	species := models.Species{GameID: game.ID, Number: 1, Name: "Terrans", HomePlanetID: planet.ID}
 	if err := model.Create(client.Context(), &species); err != nil {
 		t.Fatalf("create species: %v", err)
 	}

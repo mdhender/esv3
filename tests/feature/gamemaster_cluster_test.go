@@ -118,7 +118,7 @@ func TestGamemasterCanInspectClusterOverviewPlanetsAndStelliumDetail(t *testing.
 		t.Fatalf("create p3: %v", err)
 	}
 
-	sp := models.Species{GameID: game.ID, Number: 1, Name: "Vesperans", HomeStarID: star2.ID}
+	sp := models.Species{GameID: game.ID, Number: 1, Name: "Vesperans", HomePlanetID: p3.ID}
 	if err := model.Create(client.Context(), &sp); err != nil {
 		t.Fatalf("create species: %v", err)
 	}

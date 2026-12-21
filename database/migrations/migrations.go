@@ -37,4 +37,12 @@ var All = []db.Migration{
 	{Name: "2026_12_21_133000_remove_admin_game_gamemasters", Run: removeAdminGameGamemasters},
 	{Name: "2026_12_21_140500_add_seeds_to_games_table", Run: addSeedsToGamesTable},
 	{Name: "2026_12_21_141000_add_seeds_to_turns_table", Run: addSeedsToTurnsTable},
+	{Name: "2026_12_21_165000_create_nation_asset_templates_table", Run: createNationAssetTemplatesTable},
+	{Name: "2026_12_21_165100_add_default_template_to_games_table", Run: addDefaultTemplateToGamesTable},
+	{Name: "2026_12_21_165200_update_species_for_home_planet_and_template", Run: updateSpeciesForHomePlanetAndTemplate},
+	{Name: "2026_12_21_165300_add_template_to_nations_table", Run: addTemplateToNationsTable},
+	{Name: "2026_12_21_165400_add_tech_level_to_entities_table", Run: addTechLevelToEntitiesTable},
+	{Name: "2026_12_21_165500_create_farming_groups_table", Run: createFarmingGroupsTable},
+	{Name: "2026_12_21_165600_create_farming_group_units_table", Run: createFarmingGroupUnitsTable},
+	{Name: "2026_12_21_165700_scale_item_recipe_inputs_to_hundredths", Run: scaleItemRecipeInputsToHundredths},
 }

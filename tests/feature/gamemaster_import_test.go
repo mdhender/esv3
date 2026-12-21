@@ -47,7 +47,7 @@ const sampleImportPayload = `{
     {
       "number": 1,
       "name": "Terrans",
-      "home_star": { "x": -4, "y": -6, "z": 4, "sequence": 1 }
+      "home_planet": { "x": -4, "y": -6, "z": 4, "sequence": 1, "orbit": 3 }
     }
   ],
   "nations": [
@@ -154,7 +154,7 @@ func TestGamemasterImportRejectsInvalidPayloadsAndNonSetupGames(t *testing.T) {
 		`{"version":1,"seed2":"910a2dec89025cc1","stellia":[{"x":0,"y":0,"z":0,"stars":[]}]}`,
 		`{"version":1,"stellia":[{"x":0,"y":0,"z":0,"stars":[{"sequence":6,"planets":[]}]}]}`,
 		`{"version":1,"stellia":[{"x":0,"y":0,"z":0,"stars":[{"sequence":1,"planets":[{"orbit":1,"habitability":30}]}]}]}`,
-		`{"version":1,"stellia":[{"x":0,"y":0,"z":0,"stars":[{"sequence":1,"planets":[]}]}],"species":[{"number":1,"name":"X","home_star":{"x":9,"y":9,"z":9,"sequence":1}}]}`,
+		`{"version":1,"stellia":[{"x":0,"y":0,"z":0,"stars":[{"sequence":1,"planets":[]}]}],"species":[{"number":1,"name":"X","home_planet":{"x":9,"y":9,"z":9,"sequence":1,"orbit":3}}]}`,
 	}
 
 	for _, bad := range badPayloads {

@@ -7,11 +7,23 @@ import {
     GameStageBadge,
 } from '../../../components/GameStageBadge';
 import { AppLayout } from '../../../layouts/AppLayout';
-import type { Game, GameGamemaster, GameInvitation, GameStage, Player, SharedProps, User } from '../../../types';
+import type {
+    Game,
+    GameGamemaster,
+    GameInvitation,
+    GameStage,
+    NationAssetTemplate,
+    Player,
+    SharedProps,
+    User,
+} from '../../../types';
 
 interface ShowProps {
     game: Game;
     next_stage: GameStage | null;
+    templates: NationAssetTemplate[];
+    species_missing_template_count: number;
+    nations_missing_template_count: number;
     gamemasters: GameGamemaster[];
     active_gamemasters_count: number;
     available_gamemasters: User[];
@@ -58,6 +70,9 @@ function invitationStatusMeta(invitation: GameInvitation, nowIso: string): { lab
 export default function Show({
     game,
     next_stage,
+    templates,
+    species_missing_template_count,
+    nations_missing_template_count,
     gamemasters,
     active_gamemasters_count,
     available_gamemasters,
@@ -69,6 +84,7 @@ export default function Show({
     const page = usePage<SharedProps>();
     const currentUser = page.props.auth.user;
     const currentStageIndex = GAME_STAGES.indexOf(game.stage);
+    const canEditTemplates = game.stage === 'setup' || game.stage === 'accepting_players';
 
     const telemetryStats = [
         { label: 'Stellia', value: game.stellia_count ?? 0 },
@@ -154,6 +170,104 @@ export default function Show({
                         </div>
                     ))}
                 </dl>
+            </section>
+
+            <section className="mt-8 rounded-2xl border border-brass/25 bg-console p-6 sm:p-8">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div>
+                        <p className="font-mono text-xs tracking-wider text-brass-bright">
+                            ASSETS // STARTING NATION TEMPLATES
+                        </p>
+                        <h2 className="mt-2 font-display text-xl font-semibold text-starlight">
+                            Default Nation Asset Template
+                        </h2>
+                        <p className="mt-1 text-sm text-nebula">
+                            Applies to every species unless overridden per species or per nation. Template choices
+                            freeze when the game advances to Running.
+                        </p>
+                    </div>
+
+                    <Link
+                        href="/gamemaster/templates"
+                        className="rounded-lg border border-nebula/30 bg-void px-3.5 py-2 font-mono text-xs font-medium text-starlight transition-colors hover:border-brass/60 hover:text-brass-bright"
+                    >
+                        Manage Templates →
+                    </Link>
+                </div>
+
+                {canEditTemplates ? (
+                    <Form
+                        action={`/gamemaster/games/${game.id}/default-template`}
+                        method="patch"
+                        className="mt-5 flex flex-wrap items-end gap-3 rounded-xl border border-nebula/15 bg-void/60 p-4"
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <div className="min-w-64 grow">
+                                    <label
+                                        htmlFor="default-template-select"
+                                        className="block font-mono text-xs font-medium text-starlight"
+                                    >
+                                        Default Template for All Species
+                                    </label>
+                                    <select
+                                        id="default-template-select"
+                                        name="default_nation_asset_template_id"
+                                        defaultValue={game.default_nation_asset_template_id ?? ''}
+                                        className="mt-1.5 w-full rounded-lg border border-nebula/25 bg-void px-3 py-2 text-sm text-starlight focus:border-brass focus:outline-none"
+                                    >
+                                        <option value="">None (each species must specify an override)</option>
+                                        {templates.map((tmpl) => (
+                                            <option key={tmpl.id} value={tmpl.id}>
+                                                {tmpl.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {errors.default_nation_asset_template_id && (
+                                        <p role="alert" className="mt-1.5 text-xs text-alert">
+                                            {errors.default_nation_asset_template_id}
+                                        </p>
+                                    )}
+                                </div>
+
+                                <button
+                                    type="submit"
+                                    disabled={processing}
+                                    className="cursor-pointer rounded-lg border border-brass bg-brass px-4 py-2 font-display text-sm font-semibold text-void transition-colors hover:bg-brass-bright disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                    {processing ? 'Saving...' : 'Save Default'}
+                                </button>
+                            </>
+                        )}
+                    </Form>
+                ) : (
+                    <div className="mt-5 rounded-xl border border-nebula/15 bg-void/60 px-4 py-3 text-sm text-nebula">
+                        Default Template:{' '}
+                        <strong className="text-starlight">{game.default_nation_asset_template?.name ?? 'None'}</strong>{' '}
+                        <span className="ml-2 rounded-full border border-nebula/30 bg-console px-2 py-0.5 font-mono text-[10px] text-nebula">
+                            Frozen
+                        </span>
+                    </div>
+                )}
+
+                {canEditTemplates && (species_missing_template_count > 0 || nations_missing_template_count > 0) && (
+                    <div className="mt-4 rounded-xl border border-alert/35 bg-alert/10 px-4 py-3 font-mono text-xs text-alert">
+                        {species_missing_template_count > 0 && (
+                            <p>
+                                {species_missing_template_count}{' '}
+                                {species_missing_template_count === 1 ? 'species has' : 'species have'} no effective
+                                template assigned.
+                            </p>
+                        )}
+                        {nations_missing_template_count > 0 && (
+                            <p>
+                                {nations_missing_template_count}{' '}
+                                {nations_missing_template_count === 1 ? 'nation has' : 'nations have'} no template
+                                assigned.
+                            </p>
+                        )}
+                    </div>
+                )}
             </section>
 
             <section className="mt-8 rounded-2xl border border-telemetry/25 bg-console p-6 sm:p-8">

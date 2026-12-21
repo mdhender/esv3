@@ -52,7 +52,7 @@ const EXAMPLE_IMPORT_JSON = `{
     {
       "number": 1,
       "name": "Species 1",
-      "home_star": { "x": -4, "y": -6, "z": 4, "sequence": 1 }
+      "home_planet": { "x": -4, "y": -6, "z": 4, "sequence": 1, "orbit": 3 }
     }
   ],
   "nations": [

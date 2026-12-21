@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 
+	"app/actions"
 	"app/models"
 )
 
@@ -36,7 +37,14 @@ func exampleGame(ctx context.Context) error {
 		return fmt.Errorf("seed example game: %w", err)
 	}
 	if !created {
+		if _, err := actions.EnsureGameItemTypes(ctx, game.ID); err != nil {
+			return fmt.Errorf("seed example game item types: %w", err)
+		}
 		return ensureExampleGameGamemaster(ctx, game.ID)
+	}
+
+	if _, err := actions.EnsureGameItemTypes(ctx, game.ID); err != nil {
+		return fmt.Errorf("seed example game item types: %w", err)
 	}
 
 	if err := ensureExampleGameGamemaster(ctx, game.ID); err != nil {

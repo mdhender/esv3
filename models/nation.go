@@ -10,17 +10,21 @@ import (
 type Species struct {
 	model.Model
 
-	ID         int64     `json:"id"`
-	GameID     int64     `json:"game_id"`
-	Number     int64     `json:"number"`
-	Name       string    `json:"name"`
-	HomeStarID int64     `json:"home_star_id"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID                    int64     `json:"id"`
+	GameID                int64     `json:"game_id"`
+	Number                int64     `json:"number"`
+	Name                  string    `json:"name"`
+	HomePlanetID          int64     `json:"home_planet_id"`
+	NationAssetTemplateID *int64    `json:"nation_asset_template_id"`
+	CreatedAt             time.Time `json:"created_at"`
+	UpdatedAt             time.Time `json:"updated_at"`
 
-	Game     *Game    `json:"game,omitzero" model:"belongs_to"`
-	HomeStar *Star    `json:"home_star,omitzero" model:"belongs_to,foreign_key=home_star_id"`
-	Nations  []Nation `json:"nations,omitzero" model:"has_many"`
+	Game                *Game                `json:"game,omitzero" model:"belongs_to"`
+	HomePlanet          *Planet              `json:"home_planet,omitzero" model:"belongs_to,foreign_key=home_planet_id"`
+	NationAssetTemplate *NationAssetTemplate `json:"nation_asset_template,omitzero" model:"belongs_to,foreign_key=nation_asset_template_id"`
+	Nations             []Nation             `json:"nations,omitzero" model:"has_many"`
+
+	NationsCount *int `json:"nations_count,omitzero" model:"count"`
 }
 
 func (Species) TableName() string {
@@ -34,20 +38,22 @@ func (s Species) DefaultName() string {
 type Nation struct {
 	model.Model
 
-	ID           int64     `json:"id"`
-	GameID       int64     `json:"game_id"`
-	SpeciesID    int64     `json:"species_id"`
-	Number       int64     `json:"number"`
-	Name         string    `json:"name"`
-	HomePlanetID int64     `json:"home_planet_id"`
-	CreatedAt    time.Time `json:"created_at"`
-	UpdatedAt    time.Time `json:"updated_at"`
+	ID                    int64     `json:"id"`
+	GameID                int64     `json:"game_id"`
+	SpeciesID             int64     `json:"species_id"`
+	Number                int64     `json:"number"`
+	Name                  string    `json:"name"`
+	HomePlanetID          int64     `json:"home_planet_id"`
+	NationAssetTemplateID *int64    `json:"nation_asset_template_id"`
+	CreatedAt             time.Time `json:"created_at"`
+	UpdatedAt             time.Time `json:"updated_at"`
 
-	Game        *Game              `json:"game,omitzero" model:"belongs_to"`
-	Species     *Species           `json:"species,omitzero" model:"belongs_to"`
-	HomePlanet  *Planet            `json:"home_planet,omitzero" model:"belongs_to,foreign_key=home_planet_id"`
-	Assignments []NationAssignment `json:"assignments,omitzero" model:"has_many"`
-	OrderSets   []OrderSet         `json:"order_sets,omitzero" model:"has_many"`
+	Game                *Game                `json:"game,omitzero" model:"belongs_to"`
+	Species             *Species             `json:"species,omitzero" model:"belongs_to"`
+	HomePlanet          *Planet              `json:"home_planet,omitzero" model:"belongs_to,foreign_key=home_planet_id"`
+	NationAssetTemplate *NationAssetTemplate `json:"nation_asset_template,omitzero" model:"belongs_to,foreign_key=nation_asset_template_id"`
+	Assignments         []NationAssignment   `json:"assignments,omitzero" model:"has_many"`
+	OrderSets           []OrderSet           `json:"order_sets,omitzero" model:"has_many"`
 }
 
 func (n Nation) DefaultName() string {

@@ -46,11 +46,16 @@ func Store(r *web.Request) *web.Response {
 	}
 
 	if err := actions.AdvanceGameStage(r, &game, form.Stage); err != nil {
-		if errors.Is(err, actions.ErrInvalidStageTransition) {
+		switch {
+		case errors.Is(err, actions.ErrInvalidStageTransition):
 			return web.Invalid("stage", "This game cannot advance directly to the requested stage.")
+		case errors.Is(err, actions.ErrSpeciesMissingTemplate):
+			return web.Invalid("stage", "Assign a default nation asset template (or a per-species template override) for every species before opening the game to players.")
+		case errors.Is(err, actions.ErrNationMissingTemplate):
+			return web.Invalid("stage", "Every nation must have an assigned nation asset template before starting the game.")
+		default:
+			return web.Fail(err)
 		}
-
-		return web.Fail(err)
 	}
 
 	inertia.Flash(r, "status", fmt.Sprintf("Advanced game stage to %s.", stageLabel(form.Stage)))
