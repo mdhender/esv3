@@ -1,11 +1,54 @@
 package models
 
 import (
+	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"go.laravel.com/model"
+	"golang.org/x/text/unicode/norm"
 )
+
+const MaxNameRunes = 48
+
+var (
+	ErrEmptyName   = errors.New("name must not be empty")
+	ErrNameTooLong = fmt.Errorf("name must be at most %d characters", MaxNameRunes)
+)
+
+func NormalizeName(raw string) (string, error) {
+	cleaned := norm.NFC.String(strings.ToValidUTF8(raw, " "))
+
+	var b strings.Builder
+	b.Grow(len(cleaned))
+	pendingSpace := false
+	for _, r := range cleaned {
+		if !unicode.IsPrint(r) || r == ' ' {
+			if b.Len() > 0 {
+				pendingSpace = true
+			}
+			continue
+		}
+		if pendingSpace {
+			b.WriteByte(' ')
+			pendingSpace = false
+		}
+		b.WriteRune(r)
+	}
+
+	normalized := b.String()
+	if normalized == "" {
+		return "", ErrEmptyName
+	}
+	if utf8.RuneCountInString(normalized) > MaxNameRunes {
+		return "", ErrNameTooLong
+	}
+
+	return normalized, nil
+}
 
 type Species struct {
 	model.Model
@@ -81,6 +124,7 @@ type StelliumName struct {
 	ID         int64     `json:"id"`
 	NationID   int64     `json:"nation_id"`
 	StelliumID int64     `json:"stellium_id"`
+	StartTurn  int64     `json:"start_turn" db:",default"`
 	Name       string    `json:"name"`
 	CreatedAt  time.Time `json:"created_at"`
 	UpdatedAt  time.Time `json:"updated_at"`
@@ -95,6 +139,7 @@ type StarName struct {
 	ID        int64     `json:"id"`
 	NationID  int64     `json:"nation_id"`
 	StarID    int64     `json:"star_id"`
+	StartTurn int64     `json:"start_turn" db:",default"`
 	Name      string    `json:"name"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -109,6 +154,7 @@ type PlanetName struct {
 	ID        int64     `json:"id"`
 	NationID  int64     `json:"nation_id"`
 	PlanetID  int64     `json:"planet_id"`
+	StartTurn int64     `json:"start_turn" db:",default"`
 	Name      string    `json:"name"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -123,10 +169,41 @@ type EntityName struct {
 	ID        int64     `json:"id"`
 	NationID  int64     `json:"nation_id"`
 	EntityID  int64     `json:"entity_id"`
+	StartTurn int64     `json:"start_turn" db:",default"`
 	Name      string    `json:"name"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
 	Nation *Nation `json:"nation,omitzero" model:"belongs_to"`
 	Entity *Entity `json:"entity,omitzero" model:"belongs_to"`
+}
+
+type SpeciesName struct {
+	model.Model
+
+	ID        int64     `json:"id"`
+	NationID  int64     `json:"nation_id"`
+	SpeciesID int64     `json:"species_id"`
+	StartTurn int64     `json:"start_turn" db:",default"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	Nation  *Nation  `json:"nation,omitzero" model:"belongs_to"`
+	Species *Species `json:"species,omitzero" model:"belongs_to"`
+}
+
+type NationName struct {
+	model.Model
+
+	ID             int64     `json:"id"`
+	NationID       int64     `json:"nation_id"`
+	TargetNationID int64     `json:"target_nation_id"`
+	StartTurn      int64     `json:"start_turn" db:",default"`
+	Name           string    `json:"name"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+
+	Nation       *Nation `json:"nation,omitzero" model:"belongs_to"`
+	TargetNation *Nation `json:"target_nation,omitzero" model:"belongs_to,foreign_key=target_nation_id"`
 }

@@ -50,4 +50,13 @@ var All = []db.Migration{
 	{Name: "2026_12_21_180200_create_sensor_survey_orders_table", Run: createSensorSurveyOrdersTable},
 	{Name: "2026_12_21_180300_create_sensor_survey_results_table", Run: createSensorSurveyResultsTable},
 	{Name: "2026_12_21_180400_create_sensor_survey_result_deposits_table", Run: createSensorSurveyResultDepositsTable},
+	{Name: "2026_12_21_181000_add_start_turn_to_stellium_names_table", Run: addStartTurnToStelliumNamesTable},
+	{Name: "2026_12_21_181100_add_start_turn_to_star_names_table", Run: addStartTurnToStarNamesTable},
+	{Name: "2026_12_21_181200_add_start_turn_to_planet_names_table", Run: addStartTurnToPlanetNamesTable},
+	{Name: "2026_12_21_181300_add_start_turn_to_entity_names_table", Run: addStartTurnToEntityNamesTable},
+	{Name: "2026_12_21_181400_create_species_names_table", Run: createSpeciesNamesTable},
+	{Name: "2026_12_21_181500_create_nation_names_table", Run: createNationNamesTable},
+	{Name: "2026_12_21_181600_widen_orders_kind_column", Run: widenOrdersKindColumn},
+	{Name: "2026_12_21_181700_create_naming_orders_table", Run: createNamingOrdersTable},
+	{Name: "2026_12_21_181800_create_naming_results_table", Run: createNamingResultsTable},
 }
