@@ -73,6 +73,23 @@ export interface GameStageCounts {
     archived: number;
 }
 
+export interface AdminGamesSummary {
+    total: number;
+    active: number;
+    inactive: number;
+    unmanaged: number;
+}
+
+export interface AdminGameFilterCounts extends GameStageCounts {
+    active: number;
+    inactive: number;
+    unmanaged: number;
+}
+
+export interface AdminGameSummary extends Game {
+    active_gamemasters_count: number;
+}
+
 export interface SharedProps {
     [key: string]: unknown;
     name: string;

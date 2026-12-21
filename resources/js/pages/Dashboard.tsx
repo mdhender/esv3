@@ -1,11 +1,12 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 
 import { AppLayout } from '../layouts/AppLayout';
-import type { SharedProps, User } from '../types';
+import type { AdminGamesSummary, SharedProps, User } from '../types';
 
 interface DashboardProps {
     accounts: User[];
     managed_games_count: number;
+    admin_games_summary: AdminGamesSummary | null;
 }
 
 function RoleBadges({ user }: { user: User }) {
@@ -28,7 +29,7 @@ function RoleBadges({ user }: { user: User }) {
     );
 }
 
-export default function Dashboard({ accounts, managed_games_count }: DashboardProps) {
+export default function Dashboard({ accounts, managed_games_count, admin_games_summary }: DashboardProps) {
     const { auth } = usePage<SharedProps>().props;
     const user = auth.user;
     const impersonator = auth.impersonator;
@@ -83,6 +84,49 @@ export default function Dashboard({ accounts, managed_games_count }: DashboardPr
                                 className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry"
                             >
                                 Open Campaign Registry →
+                            </Link>
+                        </div>
+                    </div>
+                </section>
+            )}
+
+            {user.is_admin && admin_games_summary && (
+                <section className="mt-8 rounded-2xl border border-alert/30 bg-console p-6 sm:p-8">
+                    <div className="flex flex-wrap items-center justify-between gap-6">
+                        <div>
+                            <p className="font-mono text-xs tracking-wider text-alert">
+                                ADMINISTRATOR // CAMPAIGN OVERSIGHT
+                            </p>
+                            <h2 className="mt-2 font-display text-xl font-semibold text-starlight">
+                                Server Games Status
+                            </h2>
+                            <p className="mt-1 text-sm text-nebula">
+                                {admin_games_summary.total === 0
+                                    ? 'No games have been created on this server yet.'
+                                    : `${admin_games_summary.active} active, ${admin_games_summary.inactive} archived${
+                                          admin_games_summary.unmanaged > 0
+                                              ? `, and ${admin_games_summary.unmanaged} unmanaged`
+                                              : ''
+                                      } across ${admin_games_summary.total} ${
+                                          admin_games_summary.total === 1 ? 'game' : 'games'
+                                      }.`}
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                            {admin_games_summary.unmanaged > 0 && (
+                                <Link
+                                    href="/admin/games?filter=unmanaged"
+                                    className="rounded-lg border border-alert/50 bg-alert/15 px-4 py-2 font-mono text-xs font-medium text-alert transition-colors hover:border-alert hover:bg-alert/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alert"
+                                >
+                                    {admin_games_summary.unmanaged} Unmanaged
+                                </Link>
+                            )}
+                            <Link
+                                href="/admin/games"
+                                className="rounded-lg border border-brass/50 bg-brass/15 px-4 py-2 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                            >
+                                Open Games Registry →
                             </Link>
                         </div>
                     </div>

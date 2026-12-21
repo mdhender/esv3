@@ -93,10 +93,8 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := actions.SetGameGamemasterActive(r, &game, &gm, form.IsActive); err != nil {
+	if err := actions.SetGameGamemasterActive(r, models.CurrentUser(r), &game, &gm, form.IsActive); err != nil {
 		switch {
-		case errors.Is(err, actions.ErrAdminGamemasterProtected):
-			return web.Invalid("is_active", "Administrator gamemaster assignments cannot be deactivated.")
 		case errors.Is(err, actions.ErrLastActiveGamemaster):
 			return web.Invalid("is_active", "A game must keep at least one active gamemaster.")
 		default:

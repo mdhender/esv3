@@ -414,10 +414,9 @@ func TestSeededExampleGameAssignsSeededGamemaster(t *testing.T) {
 		t.Fatalf("find seeded game: %v", err)
 	}
 
-	client.AssertDatabaseHas("game_gamemasters", db.Values{
-		"game_id":   game.ID,
-		"user_id":   admin.ID,
-		"is_active": true,
+	client.AssertDatabaseMissing("game_gamemasters", db.Values{
+		"game_id": game.ID,
+		"user_id": admin.ID,
 	})
 	client.AssertDatabaseHas("game_gamemasters", db.Values{
 		"game_id":   game.ID,
@@ -433,7 +432,7 @@ func TestSeededExampleGameAssignsSeededGamemaster(t *testing.T) {
 	page.AssertProp("games.0.title", "Example Game")
 }
 
-func TestAdministratorRoleBoundariesAndGameBackstop(t *testing.T) {
+func TestAdministratorRoleBoundaries(t *testing.T) {
 	client := tests.New(t)
 	admin := client.Create(factories.User, func(u *models.User) {
 		u.IsAdmin = true
@@ -443,23 +442,29 @@ func TestAdministratorRoleBoundariesAndGameBackstop(t *testing.T) {
 		u.IsGamemaster = true
 	})
 
-	// Creating a game automatically assigns the administrator as an active gamemaster backstop.
+	// Creating a game assigns only the creating gamemaster, never administrators.
 	client.ActingAs(&gm).
-		Post("/gamemaster/games", url.Values{"title": {"Backstop Campaign"}})
+		Post("/gamemaster/games", url.Values{"title": {"Frontier Campaign"}})
 
-	game, err := model.Query[models.Game]().WhereEq("title", "Backstop Campaign").First(client.Context())
+	game, err := model.Query[models.Game]().WhereEq("title", "Frontier Campaign").First(client.Context())
 	if err != nil {
 		t.Fatalf("find created game: %v", err)
 	}
 
+	client.AssertDatabaseMissing("game_gamemasters", db.Values{
+		"game_id": game.ID,
+		"user_id": admin.ID,
+	})
 	client.AssertDatabaseHas("game_gamemasters", db.Values{
 		"game_id":   game.ID,
-		"user_id":   admin.ID,
+		"user_id":   gm.ID,
 		"is_active": true,
 	})
 
-	// Administrators cannot directly access gamemaster screens even though they are in game_gamemasters.
+	// Administrators cannot create or run games directly.
 	client.ActingAs(&admin).Get("/gamemaster/games").AssertForbidden()
+	client.ActingAs(&admin).Get("/gamemaster/games/create").AssertForbidden()
+	client.ActingAs(&admin).Post("/gamemaster/games", url.Values{"title": {"Admin Game"}}).AssertForbidden()
 	client.ActingAs(&admin).Get(fmt.Sprintf("/gamemaster/games/%d", game.ID)).AssertForbidden()
 
 	// Administrators can impersonate a gamemaster to manage the game.
@@ -472,13 +477,13 @@ func TestAdministratorRoleBoundariesAndGameBackstop(t *testing.T) {
 		AssertRedirect("/dashboard").
 		AssertAuthenticatedAs(&gm)
 
-	show := client.Get(fmt.Sprintf("/gamemaster/games/%d", game.ID)).
+	showURL := fmt.Sprintf("/gamemaster/games/%d", game.ID)
+	show := client.Get(showURL).
 		AssertOK().
 		AssertInertia("Gamemaster/Games/Show")
-	show.AssertPropCount("gamemasters", 2)
+	show.AssertPropCount("gamemasters", 1)
 
 	// Administrators cannot be invited to play in a game.
-	showURL := fmt.Sprintf("/gamemaster/games/%d", game.ID)
 	client.From(showURL).
 		Post(fmt.Sprintf("/gamemaster/games/%d/invitations", game.ID), url.Values{
 			"user_id":         {fmt.Sprintf("%d", admin.ID)},
@@ -486,19 +491,14 @@ func TestAdministratorRoleBoundariesAndGameBackstop(t *testing.T) {
 		}).
 		AssertRedirectBackWithErrors("user_id")
 
-	// Administrator gamemaster assignment cannot be deactivated.
-	adminGMRow, err := model.Query[models.GameGamemaster]().
-		WhereEq("game_id", game.ID).
-		WhereEq("user_id", admin.ID).
-		First(client.Context())
-	if err != nil {
-		t.Fatalf("find admin gm row: %v", err)
-	}
+	// Administrators cannot be assigned as gamemasters.
 	client.From(showURL).
-		Patch(fmt.Sprintf("/gamemaster/games/%d/gamemasters/%d", game.ID, adminGMRow.ID), url.Values{"is_active": {"false"}}).
-		AssertRedirectBackWithErrors("is_active")
+		Post(fmt.Sprintf("/gamemaster/games/%d/gamemasters", game.ID), url.Values{
+			"user_id": {fmt.Sprintf("%d", admin.ID)},
+		}).
+		AssertRedirectBackWithErrors("user_id")
 
-	// Because the administrator remains active, the regular gamemaster can step down.
+	// A gamemaster cannot deactivate the last active gamemaster of a game.
 	gmRow, err := model.Query[models.GameGamemaster]().
 		WhereEq("game_id", game.ID).
 		WhereEq("user_id", gm.ID).
@@ -506,15 +506,12 @@ func TestAdministratorRoleBoundariesAndGameBackstop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("find gm row: %v", err)
 	}
-	client.Patch(fmt.Sprintf("/gamemaster/games/%d/gamemasters/%d", game.ID, gmRow.ID), url.Values{"is_active": {"false"}}).
-		AssertRedirect("/gamemaster/games")
+	client.From(showURL).
+		Patch(fmt.Sprintf("/gamemaster/games/%d/gamemasters/%d", game.ID, gmRow.ID), url.Values{"is_active": {"false"}}).
+		AssertRedirectBackWithErrors("is_active")
 
 	client.Refresh(&gmRow)
-	if gmRow.IsActive {
-		t.Fatal("expected regular gamemaster to be able to step down while administrator remains active")
-	}
-	client.Refresh(&adminGMRow)
-	if !adminGMRow.IsActive {
-		t.Fatal("expected administrator gamemaster backstop to remain active")
+	if !gmRow.IsActive {
+		t.Fatal("expected last active gamemaster to remain active when deactivated by a gamemaster")
 	}
 }

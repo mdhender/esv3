@@ -66,6 +66,20 @@ func (g Game) CanAdvanceTo(next GameStage) bool {
 	return ok && expected == next
 }
 
+func (g Game) IsActive() bool {
+	return g.Stage != GameStageArchived
+}
+
+func AdministerGames() auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		if !user.IsAdmin {
+			return auth.Deny("Only administrators may access game oversight.")
+		}
+
+		return nil
+	}
+}
+
 func ManageGames() auth.Ability[User] {
 	return func(_ context.Context, user *User) error {
 		if user.IsAdmin {

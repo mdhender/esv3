@@ -217,7 +217,6 @@ export default function Show({
 
                     <ul className="mt-5 divide-y divide-nebula/15 overflow-hidden rounded-xl border border-nebula/15 bg-void/60">
                         {gamemasters.map((gm) => {
-                            const isAdminBackstop = Boolean(gm.user?.is_admin);
                             const isLastActive = gm.is_active && active_gamemasters_count <= 1;
                             const isSelf = currentUser?.id === gm.user_id;
 
@@ -231,11 +230,6 @@ export default function Show({
                                             <span className="font-medium text-starlight">
                                                 {gm.user?.name ?? `User #${gm.user_id}`}
                                             </span>
-                                            {isAdminBackstop && (
-                                                <span className="rounded-full border border-alert/40 bg-alert/15 px-2 py-0.5 font-mono text-[10px] text-alert">
-                                                    Administrator
-                                                </span>
-                                            )}
                                             {isSelf && (
                                                 <span className="rounded-full border border-brass/35 bg-brass/10 px-2 py-0.5 font-mono text-[10px] text-brass-bright">
                                                     You
@@ -256,14 +250,7 @@ export default function Show({
                                         )}
                                     </div>
 
-                                    {isAdminBackstop ? (
-                                        <span
-                                            title="Administrators remain active on every game as a safeguard"
-                                            className="font-mono text-[11px] text-nebula/70"
-                                        >
-                                            Always Active
-                                        </span>
-                                    ) : isLastActive ? (
+                                    {isLastActive ? (
                                         <span
                                             title="A game must keep at least one active gamemaster"
                                             className="font-mono text-[11px] text-nebula/70"

@@ -15,11 +15,10 @@ import (
 
 var (
 	ErrInvalidStageTransition   = errors.New("game cannot advance to the requested stage")
-	ErrNotAGamemaster           = errors.New("selected user does not have the gamemaster role")
-	ErrGamemasterAlreadyAdded   = errors.New("user is already an active gamemaster for this game")
-	ErrLastActiveGamemaster     = errors.New("a game must retain at least one active gamemaster")
-	ErrAdminGamemasterProtected = errors.New("administrator gamemaster assignments cannot be deactivated")
-	ErrGameArchived             = errors.New("invitations cannot be sent for an archived game")
+	ErrNotAGamemaster         = errors.New("selected user does not have the gamemaster role")
+	ErrGamemasterAlreadyAdded = errors.New("user is already an active gamemaster for this game")
+	ErrLastActiveGamemaster   = errors.New("a game must retain at least one active gamemaster")
+	ErrGameArchived           = errors.New("invitations cannot be sent for an archived game")
 	ErrAdminCannotPlay          = errors.New("administrators are not allowed to play in games")
 	ErrAlreadyPlayer            = errors.New("user is already an active player in this game")
 	ErrPendingInvitation        = errors.New("user already has a pending invitation to this game")
@@ -46,26 +45,6 @@ func CreateGame(ctx context.Context, creator *models.User, title string, descrip
 		}
 		if err := model.Create(ctx, &assignment); err != nil {
 			return fmt.Errorf("assign creator as gamemaster: %w", err)
-		}
-
-		admins, err := model.Query[models.User]().WhereEq("is_admin", true).Get(ctx)
-		if err != nil {
-			return fmt.Errorf("load administrators: %w", err)
-		}
-
-		for _, admin := range admins {
-			if admin.ID == creator.ID {
-				continue
-			}
-
-			adminAssignment := models.GameGamemaster{
-				GameID:   game.ID,
-				UserID:   admin.ID,
-				IsActive: true,
-			}
-			if err := model.Create(ctx, &adminAssignment); err != nil {
-				return fmt.Errorf("assign administrator %d as gamemaster: %w", admin.ID, err)
-			}
 		}
 
 		return nil
@@ -131,18 +110,8 @@ func AssignGameGamemaster(ctx context.Context, game *models.Game, target *models
 	return assignment, nil
 }
 
-func SetGameGamemasterActive(ctx context.Context, game *models.Game, gm *models.GameGamemaster, active bool) error {
-	if !active {
-		user, err := model.Find[models.User](ctx, gm.UserID)
-		if err != nil {
-			return fmt.Errorf("load gamemaster user: %w", err)
-		}
-		if user.IsAdmin {
-			return ErrAdminGamemasterProtected
-		}
-	}
-
-	if !active && gm.IsActive {
+func SetGameGamemasterActive(ctx context.Context, actor *models.User, game *models.Game, gm *models.GameGamemaster, active bool) error {
+	if !active && gm.IsActive && !actor.IsAdmin {
 		otherActive, err := model.Query[models.GameGamemaster]().
 			WhereEq("game_id", game.ID).
 			WhereEq("is_active", true).

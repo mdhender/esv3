@@ -34,4 +34,5 @@ var All = []db.Migration{
 	{Name: "2026_12_21_120025_create_turns_table", Run: createTurnsTable},
 	{Name: "2026_12_21_120026_create_order_sets_table", Run: createOrderSetsTable},
 	{Name: "2026_12_21_120027_create_sensor_probes_table", Run: createSensorProbesTable},
+	{Name: "2026_12_21_133000_remove_admin_game_gamemasters", Run: removeAdminGameGamemasters},
 }

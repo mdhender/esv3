@@ -22,6 +22,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     const user = auth.user;
     const impersonator = auth.impersonator;
     const isDashboard = page.url === '/dashboard' || page.url.startsWith('/dashboard?');
+    const isAdminGames = page.url.startsWith('/admin/games');
     const isGamemasterGames = page.url.startsWith('/gamemaster/games');
 
     return (
@@ -75,6 +76,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
                                 >
                                     Console
                                 </Link>
+
+                                {user.is_admin && (
+                                    <Link
+                                        href="/admin/games"
+                                        className={`rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
+                                            isAdminGames
+                                                ? 'bg-console-raised text-alert'
+                                                : 'text-nebula hover:bg-console hover:text-starlight'
+                                        }`}
+                                    >
+                                        Games
+                                    </Link>
+                                )}
 
                                 {user.is_gamemaster && !user.is_admin && (
                                     <Link

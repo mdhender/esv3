@@ -99,21 +99,6 @@ func exampleGame(ctx context.Context) error {
 }
 
 func ensureExampleGameGamemaster(ctx context.Context, gameID int64) error {
-	admins, err := model.Query[models.User]().WhereEq("is_admin", true).Get(ctx)
-	if err != nil {
-		return fmt.Errorf("find seeded administrators: %w", err)
-	}
-
-	for _, admin := range admins {
-		_, _, err := model.FirstOrCreate[models.GameGamemaster](ctx,
-			db.Values{"game_id": gameID, "user_id": admin.ID},
-			db.Values{"is_active": true},
-		)
-		if err != nil {
-			return fmt.Errorf("seed example game administrator %d: %w", admin.ID, err)
-		}
-	}
-
 	gm, err := model.Query[models.User]().WhereEq("email", "gamemaster@example.com").First(ctx)
 	var notFound *db.NotFoundError
 	if errors.As(err, &notFound) {

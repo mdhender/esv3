@@ -9,6 +9,13 @@ import (
 	"app/models"
 )
 
+type AdminGamesSummary struct {
+	Total     int `json:"total"`
+	Active    int `json:"active"`
+	Inactive  int `json:"inactive"`
+	Unmanaged int `json:"unmanaged"`
+}
+
 func Show(r *web.Request) *web.Response {
 	user := models.CurrentUser(r)
 
@@ -22,6 +29,39 @@ func Show(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+	}
+
+	var adminGamesSummary *AdminGamesSummary
+	if user.IsAdmin {
+		allGames, err := model.Query[models.Game]().Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		activeGMs, err := model.Query[models.GameGamemaster]().
+			WhereEq("is_active", true).
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		activeGMCounts := make(map[int64]int, len(allGames))
+		for _, gm := range activeGMs {
+			activeGMCounts[gm.GameID]++
+		}
+
+		summary := AdminGamesSummary{Total: len(allGames)}
+		for _, game := range allGames {
+			if game.IsActive() {
+				summary.Active++
+			} else {
+				summary.Inactive++
+			}
+			if activeGMCounts[game.ID] == 0 {
+				summary.Unmanaged++
+			}
+		}
+		adminGamesSummary = &summary
 	}
 
 	managedGamesCount := 0
@@ -39,5 +79,6 @@ func Show(r *web.Request) *web.Response {
 	return inertia.Render("Dashboard", inertia.Props{
 		"accounts":            accounts,
 		"managed_games_count": managedGamesCount,
+		"admin_games_summary": adminGamesSummary,
 	})
 }

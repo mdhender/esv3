@@ -8,6 +8,8 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
+	"app/handlers/admingamegamemasters"
+	"app/handlers/admingames"
 	"app/handlers/dashboard"
 	"app/handlers/gamegamemasters"
 	"app/handlers/gameinvitations"
@@ -32,6 +34,14 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Post("/impersonations/{user}", impersonations.Store).Name("impersonations.store")
 		route.Delete("/impersonations", impersonations.Destroy).Name("impersonations.destroy")
+
+		route.Prefix("/admin").Name("admin.").Group(func(route *routing.Router) {
+			route.Get("/games", admingames.Index).Name("games.index")
+			route.Get("/games/{game}", admingames.Show).Name("games.show")
+
+			route.Post("/games/{game}/gamemasters", admingamegamemasters.Store).Name("games.gamemasters.store")
+			route.Patch("/games/{game}/gamemasters/{gamemaster}", admingamegamemasters.Update).Name("games.gamemasters.update")
+		})
 
 		route.Prefix("/gamemaster").Name("gamemaster.").Group(func(route *routing.Router) {
 			route.Get("/games", games.Index).Name("games.index")
