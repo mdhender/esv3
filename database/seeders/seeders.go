@@ -1,25 +1,8 @@
 package seeders
 
-import (
-	"context"
-
-	laravel "go.laravel.com"
-
-	"app/database/factories"
-	"app/models"
-)
+import laravel "go.laravel.com"
 
 var All = []laravel.Seeder{
-	{Name: "database", Run: database, WithoutEvents: true},
-}
-
-func database(ctx context.Context) error {
-	// _, err := factories.User.CreateMany(ctx, 10)
-
-	_, err := factories.User.Create(ctx, func(user *models.User) {
-		user.Name = "Test User"
-		user.Email = "test@example.com"
-	})
-
-	return err
+	{Name: "users", Run: users, WithoutEvents: true},
+	{Name: "example_game", Run: exampleGame, WithoutEvents: true},
 }

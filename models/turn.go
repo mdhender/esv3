@@ -1,0 +1,65 @@
+package models
+
+import (
+	"time"
+
+	"go.laravel.com/model"
+)
+
+type TurnStatus string
+
+const (
+	TurnStatusOpen     TurnStatus = "open"
+	TurnStatusLocked   TurnStatus = "locked"
+	TurnStatusRunning  TurnStatus = "running"
+	TurnStatusReview   TurnStatus = "review"
+	TurnStatusReleased TurnStatus = "released"
+)
+
+type Turn struct {
+	model.Model
+
+	ID         int64      `json:"id"`
+	GameID     int64      `json:"game_id"`
+	Number     int64      `json:"number"`
+	Status     TurnStatus `json:"status" db:",default"`
+	DueAt      *time.Time `json:"due_at"`
+	LockedAt   *time.Time `json:"locked_at"`
+	ReleasedAt *time.Time `json:"released_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+	UpdatedAt  time.Time  `json:"updated_at"`
+
+	Game      *Game      `json:"game,omitzero" model:"belongs_to"`
+	OrderSets []OrderSet `json:"order_sets,omitzero" model:"has_many"`
+}
+
+func (t Turn) CanAcceptOrders() bool {
+	return t.Number > 0 && t.Status == TurnStatusOpen
+}
+
+type OrderSetStatus string
+
+const (
+	OrderSetStatusDraft     OrderSetStatus = "draft"
+	OrderSetStatusSubmitted OrderSetStatus = "submitted"
+)
+
+type OrderSet struct {
+	model.Model
+
+	ID                 int64          `json:"id"`
+	TurnID             int64          `json:"turn_id"`
+	NationID           int64          `json:"nation_id"`
+	PlayerID           *int64         `json:"player_id"`
+	Status             OrderSetStatus `json:"status" db:",default"`
+	SubmittedAt        *time.Time     `json:"submitted_at"`
+	OverriddenByUserID *int64         `json:"overridden_by_user_id"`
+	OverriddenAt       *time.Time     `json:"overridden_at"`
+	CreatedAt          time.Time      `json:"created_at"`
+	UpdatedAt          time.Time      `json:"updated_at"`
+
+	Turn         *Turn   `json:"turn,omitzero" model:"belongs_to"`
+	Nation       *Nation `json:"nation,omitzero" model:"belongs_to"`
+	Player       *Player `json:"player,omitzero" model:"belongs_to"`
+	OverriddenBy *User   `json:"overridden_by,omitzero" model:"belongs_to,foreign_key=overridden_by_user_id"`
+}

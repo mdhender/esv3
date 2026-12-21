@@ -6,17 +6,26 @@ import (
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/model"
 )
 
 type User struct {
+	model.Model
+
 	ID              int64      `json:"id"`
 	Name            string     `json:"name"`
 	Email           string     `json:"email"`
 	EmailVerifiedAt *time.Time `json:"email_verified_at"`
 	Password        string     `json:"-"`
 	RememberToken   *string    `json:"-"`
+	IsAdmin         bool       `json:"is_admin"`
+	IsGamemaster    bool       `json:"is_gamemaster"`
 	CreatedAt       time.Time  `json:"created_at"`
 	UpdatedAt       time.Time  `json:"updated_at"`
+
+	GameGamemasters []GameGamemaster `json:"game_gamemasters,omitzero" model:"has_many"`
+	Players         []Player         `json:"players,omitzero" model:"has_many"`
+	GameInvitations []GameInvitation `json:"game_invitations,omitzero" model:"has_many"`
 }
 
 var _ auth.Authenticatable = User{}

@@ -7,8 +7,63 @@
 @source inline("flex items-center justify-between gap-1 rounded-md border border-gray-200 border-gray-300 border-gray-900 bg-gray-900 hover:bg-gray-50 px-3 py-1.5 text-sm text-white text-gray-400 text-gray-700");
 
 @theme {
+    --font-display:
+        'Space Grotesk', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
     --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+        'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    --color-void: #070a10;
+    --color-console: #0d131f;
+    --color-console-raised: #131b2b;
+    --color-starlight: #eef2f7;
+    --color-nebula: #9aa8be;
+    --color-brass: #e5a93c;
+    --color-brass-bright: #f3c46b;
+    --color-telemetry: #4fd1c5;
+    --color-alert: #e06c53;
+}
+
+@layer base {
+    html {
+        scroll-behavior: smooth;
+        color-scheme: dark;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        html {
+            scroll-behavior: auto;
+        }
+    }
+
+    body {
+        line-height: 1.6;
+        text-align: start;
+        overflow-wrap: break-word;
+    }
+}
+
+.starfield-grid {
+    background-image:
+        radial-gradient(circle at 18% 12%, rgba(229, 169, 60, 0.12), transparent 38%),
+        radial-gradient(circle at 82% 22%, rgba(79, 209, 197, 0.1), transparent 36%),
+        linear-gradient(to right, rgba(154, 168, 190, 0.055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(154, 168, 190, 0.055) 1px, transparent 1px);
+    background-size:
+        100% 100%,
+        100% 100%,
+        3rem 3rem,
+        3rem 3rem;
+}
+
+.scanline-overlay {
+    background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0,
+        transparent 3px,
+        rgba(255, 255, 255, 0.02) 3px,
+        rgba(255, 255, 255, 0.02) 4px
+    );
 }
