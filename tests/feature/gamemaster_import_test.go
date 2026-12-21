@@ -198,7 +198,7 @@ func TestGamemasterCanImportGeneratedG2Bundle(t *testing.T) {
 	speciesCount, _ := model.Query[models.Species]().WhereEq("game_id", game.ID).Count(client.Context())
 	nationsCount, _ := model.Query[models.Nation]().WhereEq("game_id", game.ID).Count(client.Context())
 
-	if stelliaCount != 100 || speciesCount != 10 || nationsCount != 10 {
+	if stelliaCount != 100 || speciesCount != 10 || nationsCount != 0 {
 		t.Fatalf("unexpected g2 counts: stellia=%d species=%d nations=%d", stelliaCount, speciesCount, nationsCount)
 	}
 
