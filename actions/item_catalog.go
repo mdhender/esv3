@@ -196,7 +196,7 @@ var canonicalItemCatalog = []CanonicalItemSpec{
 	},
 	{
 		Code: "TSPT", Description: "Transport", HasTechLevel: true,
-		ProductionSource: models.ProductionManufactured,
+		ProductionSource: models.ProductionManufactured, RequiresAssembly: true,
 		Recipes: []CanonicalRecipeSpec{
 			{OreType: models.OreMetallics, PerTLHundredths: 300},
 			{OreType: models.OreNonMetallics, PerTLHundredths: 100},

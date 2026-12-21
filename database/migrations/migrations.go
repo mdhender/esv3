@@ -45,4 +45,9 @@ var All = []db.Migration{
 	{Name: "2026_12_21_165500_create_farming_groups_table", Run: createFarmingGroupsTable},
 	{Name: "2026_12_21_165600_create_farming_group_units_table", Run: createFarmingGroupUnitsTable},
 	{Name: "2026_12_21_165700_scale_item_recipe_inputs_to_hundredths", Run: scaleItemRecipeInputsToHundredths},
+	{Name: "2026_12_21_180000_mark_transport_requires_assembly", Run: markTransportRequiresAssembly},
+	{Name: "2026_12_21_180100_create_orders_table", Run: createOrdersTable},
+	{Name: "2026_12_21_180200_create_sensor_survey_orders_table", Run: createSensorSurveyOrdersTable},
+	{Name: "2026_12_21_180300_create_sensor_survey_results_table", Run: createSensorSurveyResultsTable},
+	{Name: "2026_12_21_180400_create_sensor_survey_result_deposits_table", Run: createSensorSurveyResultDepositsTable},
 }

@@ -64,4 +64,5 @@ type OrderSet struct {
 	Nation       *Nation `json:"nation,omitzero" model:"belongs_to"`
 	Player       *Player `json:"player,omitzero" model:"belongs_to"`
 	OverriddenBy *User   `json:"overridden_by,omitzero" model:"belongs_to,foreign_key=overridden_by_user_id"`
+	Orders       []Order `json:"orders,omitzero" model:"has_many"`
 }

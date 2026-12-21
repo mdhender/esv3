@@ -347,8 +347,8 @@ func TestNationTemplateAssignmentFreezingAndAssetMaterialization(t *testing.T) {
 	if len(shipState.Entity.Populations) != 4 {
 		t.Fatalf("expected 4 population rows on ship, got %d", len(shipState.Entity.Populations))
 	}
-	if len(shipState.Entity.Inventories) != 12 {
-		t.Fatalf("expected 12 inventory rows on ship, got %d", len(shipState.Entity.Inventories))
+	if len(shipState.Entity.Inventories) != 13 {
+		t.Fatalf("expected 13 inventory rows on ship, got %d", len(shipState.Entity.Inventories))
 	}
 	if len(shipState.Entity.FarmingGroups) != 1 || len(shipState.Entity.FarmingGroups[0].Units) != 1 {
 		t.Fatalf("expected 1 farming group with 1 unit row, got %+v", shipState.Entity.FarmingGroups)
