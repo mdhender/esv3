@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
+	"app/actions"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -99,6 +100,12 @@ func TestPlayerDashboardShowsSummaryAndPendingInvitations(t *testing.T) {
 	enrollPlayer(t, client, &archivedGame, &playerUser, true)
 	enrollPlayer(t, client, &invitedGame, &otherUser, true)
 
+	_, _, invitedPlanet := createStarSystem(t, client, &invitedGame, 0, 0, 0)
+	invitedSpecies := models.Species{GameID: invitedGame.ID, Number: 1, Name: "Terrans", HomePlanetID: invitedPlanet.ID}
+	if err := model.Create(client.Context(), &invitedSpecies); err != nil {
+		t.Fatalf("create invited species: %v", err)
+	}
+
 	now := date.Now(client.Context())
 	pendingInv := invitePlayer(t, client, &invitedGame, &playerUser, &gm, models.GameInvitationPending, now.Add(48*time.Hour))
 	_ = invitePlayer(t, client, &expiredGame, &playerUser, &gm, models.GameInvitationPending, now.Add(-1*time.Hour))
@@ -115,6 +122,8 @@ func TestPlayerDashboardShowsSummaryAndPendingInvitations(t *testing.T) {
 	page.AssertPropCount("pending_invitations", 1)
 	page.AssertProp("pending_invitations.0.id", pendingInv.ID)
 	page.AssertProp("pending_invitations.0.game.title", "New Sector")
+	page.AssertProp(fmt.Sprintf("invitation_species.%d.0.name", invitedGame.ID), "Terrans")
+	page.AssertProp("max_players_per_species", actions.MaxPlayersPerSpecies)
 }
 
 func TestPlayerCanListAndFilterEnrolledGames(t *testing.T) {

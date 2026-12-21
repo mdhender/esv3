@@ -258,29 +258,39 @@ export default function Import({ game, has_world_data, can_import }: ImportProps
                 ) : (
                     <form onSubmit={handleSubmit} className="mt-6 space-y-6">
                         <div className="rounded-xl border border-dashed border-brass/40 bg-void/60 p-6">
-                            <label htmlFor="import-file" className="block font-mono text-xs font-medium text-starlight">
-                                Select Import JSON File
-                            </label>
+                            <p className="font-mono text-xs font-medium text-starlight">Select Import JSON File</p>
                             <p className="mt-1 text-xs text-nebula">
                                 Choose a <code className="font-mono text-brass-bright">.json</code> bundle (for example{' '}
                                 <code className="font-mono text-brass-bright">games/g2/import.json</code>). The entire
                                 import runs inside a single database transaction.
                             </p>
 
-                            <input
-                                id="import-file"
-                                type="file"
-                                accept=".json,application/json"
-                                onChange={handleFileChange}
-                                className="mt-4 block w-full cursor-pointer text-sm text-nebula file:mr-4 file:cursor-pointer file:rounded-lg file:border file:border-brass/50 file:bg-brass/15 file:px-4 file:py-2 file:font-mono file:text-xs file:font-medium file:text-brass-bright hover:file:border-brass hover:file:bg-brass/25"
-                            />
-
-                            {fileName && fileSize !== null && (
-                                <p className="mt-3 font-mono text-xs text-nebula">
-                                    Loaded <strong className="text-starlight">{fileName}</strong> (
-                                    {(fileSize / 1024).toFixed(1)} KB)
-                                </p>
-                            )}
+                            <div className="mt-4 flex flex-wrap items-center gap-4">
+                                <input
+                                    id="import-file"
+                                    type="file"
+                                    accept=".json,application/json"
+                                    title=""
+                                    onChange={handleFileChange}
+                                    className="peer sr-only"
+                                />
+                                <label
+                                    htmlFor="import-file"
+                                    className="cursor-pointer rounded-lg border border-brass/50 bg-brass/15 px-4 py-2 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/25 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brass-bright"
+                                >
+                                    Choose File
+                                </label>
+                                <span className="font-mono text-xs text-nebula">
+                                    {fileName && fileSize !== null ? (
+                                        <>
+                                            Loaded <strong className="text-starlight">{fileName}</strong> (
+                                            {(fileSize / 1024).toFixed(1)} KB)
+                                        </>
+                                    ) : (
+                                        'No file selected'
+                                    )}
+                                </span>
+                            </div>
                         </div>
 
                         {parseError && (
@@ -347,6 +357,7 @@ export default function Import({ game, has_world_data, can_import }: ImportProps
                             </Link>
                             <button
                                 type="submit"
+                                title=""
                                 disabled={processing || !preview || Boolean(parseError)}
                                 className="cursor-pointer rounded-lg border border-brass bg-brass px-5 py-2 font-display text-sm font-semibold text-void transition-colors hover:bg-brass-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass-bright disabled:cursor-not-allowed disabled:opacity-50"
                             >

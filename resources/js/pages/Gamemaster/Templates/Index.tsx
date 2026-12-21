@@ -1,5 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import { type ChangeEvent, type FormEvent, useState } from 'react';
+import { type ChangeEvent, type FormEvent, useRef, useState } from 'react';
 
 import { AppLayout } from '../../../layouts/AppLayout';
 import type { NationAssetTemplateRow } from '../../../types';
@@ -16,6 +16,7 @@ export default function Index({ templates }: IndexProps) {
     });
 
     const [fileName, setFileName] = useState<string | null>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
         clearErrors('payload');
@@ -39,6 +40,9 @@ export default function Index({ templates }: IndexProps) {
             onSuccess: () => {
                 reset();
                 setFileName(null);
+                if (fileInputRef.current) {
+                    fileInputRef.current.value = '';
+                }
             },
         });
     }
@@ -120,21 +124,33 @@ export default function Index({ templates }: IndexProps) {
                     </div>
 
                     <div className="rounded-xl border border-dashed border-brass/35 bg-void/60 p-4">
-                        <label htmlFor="template-file" className="block font-mono text-xs font-medium text-starlight">
-                            Load from JSON File
-                        </label>
-                        <input
-                            id="template-file"
-                            type="file"
-                            accept=".json,application/json"
-                            onChange={handleFileChange}
-                            className="mt-2.5 block w-full cursor-pointer text-sm text-nebula file:mr-4 file:cursor-pointer file:rounded-lg file:border file:border-brass/50 file:bg-brass/15 file:px-3.5 py-1.5 file:font-mono file:text-xs file:font-medium file:text-brass-bright hover:file:border-brass hover:file:bg-brass/25"
-                        />
-                        {fileName && (
-                            <p className="mt-2 font-mono text-xs text-nebula">
-                                Loaded <strong className="text-starlight">{fileName}</strong>
-                            </p>
-                        )}
+                        <p className="font-mono text-xs font-medium text-starlight">Load from JSON File</p>
+                        <div className="mt-2.5 flex flex-wrap items-center gap-4">
+                            <input
+                                ref={fileInputRef}
+                                id="template-file"
+                                type="file"
+                                accept=".json,application/json"
+                                title=""
+                                onChange={handleFileChange}
+                                className="peer sr-only"
+                            />
+                            <label
+                                htmlFor="template-file"
+                                className="cursor-pointer rounded-lg border border-brass/50 bg-brass/15 px-3.5 py-1.5 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/25 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brass-bright"
+                            >
+                                Choose File
+                            </label>
+                            <span className="font-mono text-xs text-nebula">
+                                {fileName ? (
+                                    <>
+                                        Loaded <strong className="text-starlight">{fileName}</strong>
+                                    </>
+                                ) : (
+                                    'No file selected'
+                                )}
+                            </span>
+                        </div>
                     </div>
 
                     <div>

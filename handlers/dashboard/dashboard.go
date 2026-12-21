@@ -85,6 +85,7 @@ func Show(r *web.Request) *web.Response {
 
 	var playerGamesSummary *PlayerGamesSummary
 	pendingInvitations := []models.GameInvitation{}
+	invitationSpecies := map[int64][]models.Species{}
 	if !user.IsAdmin {
 		players, err := model.Query[models.Player]().
 			WhereEq("user_id", user.ID).
@@ -126,9 +127,30 @@ func Show(r *web.Request) *web.Response {
 		if err != nil {
 			return web.Fail(err)
 		}
+		invitedGameIDs := make([]int64, 0, len(rawInvitations))
+		seenInvitedGame := make(map[int64]struct{}, len(rawInvitations))
 		for _, inv := range rawInvitations {
 			if inv.Game != nil && inv.Game.Stage != models.GameStageArchived {
 				pendingInvitations = append(pendingInvitations, inv)
+				if _, seen := seenInvitedGame[inv.GameID]; !seen {
+					seenInvitedGame[inv.GameID] = struct{}{}
+					invitedGameIDs = append(invitedGameIDs, inv.GameID)
+				}
+			}
+		}
+
+		if len(invitedGameIDs) > 0 {
+			speciesRows, err := model.Query[models.Species]().
+				WhereIn("game_id", invitedGameIDs).
+				WithCount("nations").
+				OrderBy("number").
+				OrderBy("id").
+				Get(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			for _, sp := range speciesRows {
+				invitationSpecies[sp.GameID] = append(invitationSpecies[sp.GameID], sp)
 			}
 		}
 
@@ -140,10 +162,12 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	return inertia.Render("Dashboard", inertia.Props{
-		"accounts":             accounts,
-		"managed_games_count":  managedGamesCount,
-		"admin_games_summary":  adminGamesSummary,
-		"player_games_summary": playerGamesSummary,
-		"pending_invitations":  pendingInvitations,
+		"accounts":                accounts,
+		"managed_games_count":     managedGamesCount,
+		"admin_games_summary":     adminGamesSummary,
+		"player_games_summary":    playerGamesSummary,
+		"pending_invitations":     pendingInvitations,
+		"invitation_species":      invitationSpecies,
+		"max_players_per_species": actions.MaxPlayersPerSpecies,
 	})
 }

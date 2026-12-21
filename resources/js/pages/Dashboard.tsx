@@ -1,8 +1,8 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 
-import { GameStageBadge } from '../components/GameStageBadge';
+import { PendingInvitationItem } from '../components/PendingInvitationItem';
 import { AppLayout } from '../layouts/AppLayout';
-import type { AdminGamesSummary, GameInvitation, PlayerGamesSummary, SharedProps, User } from '../types';
+import type { AdminGamesSummary, GameInvitation, PlayerGamesSummary, SharedProps, Species, User } from '../types';
 
 interface DashboardProps {
     accounts: User[];
@@ -10,20 +10,8 @@ interface DashboardProps {
     admin_games_summary: AdminGamesSummary | null;
     player_games_summary: PlayerGamesSummary | null;
     pending_invitations: GameInvitation[];
-}
-
-const UTC_DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
-    dateStyle: 'medium',
-    timeZone: 'UTC',
-});
-
-function formatUtcDate(iso: string): string {
-    const parsed = new Date(iso);
-    if (Number.isNaN(parsed.getTime())) {
-        return iso;
-    }
-
-    return UTC_DATE_FORMAT.format(parsed);
+    invitation_species: Record<number, Species[]>;
+    max_players_per_species: number;
 }
 
 function RoleBadges({ user }: { user: User }) {
@@ -52,6 +40,8 @@ export default function Dashboard({
     admin_games_summary,
     player_games_summary,
     pending_invitations,
+    invitation_species,
+    max_players_per_species,
 }: DashboardProps) {
     const { auth } = usePage<SharedProps>().props;
     const user = auth.user;
@@ -118,45 +108,12 @@ export default function Dashboard({
                             </p>
                             <ul className="mt-3 divide-y divide-nebula/15 overflow-hidden rounded-xl border border-nebula/15 bg-void/60">
                                 {pending_invitations.map((invitation) => (
-                                    <li
+                                    <PendingInvitationItem
                                         key={invitation.id}
-                                        className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
-                                    >
-                                        <div className="min-w-0">
-                                            <div className="flex flex-wrap items-center gap-2.5">
-                                                <span className="font-medium text-starlight">
-                                                    {invitation.game?.title ?? `Game #${invitation.game_id}`}
-                                                </span>
-                                                {invitation.game && <GameStageBadge stage={invitation.game.stage} />}
-                                            </div>
-                                            <p className="mt-1 font-mono text-xs text-nebula">
-                                                Invited by{' '}
-                                                {invitation.inviter?.name ?? `User #${invitation.invited_by}`} · Expires{' '}
-                                                {formatUtcDate(invitation.expires_at)}
-                                            </p>
-                                        </div>
-
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <Link
-                                                href={`/game-invitations/${invitation.id}`}
-                                                method="patch"
-                                                data={{ status: 'accepted' }}
-                                                as="button"
-                                                className="cursor-pointer rounded-md border border-brass bg-brass px-3.5 py-1.5 font-display text-xs font-semibold text-void transition-colors hover:bg-brass-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass-bright"
-                                            >
-                                                Accept
-                                            </Link>
-                                            <Link
-                                                href={`/game-invitations/${invitation.id}`}
-                                                method="patch"
-                                                data={{ status: 'declined' }}
-                                                as="button"
-                                                className="cursor-pointer rounded-md border border-alert/40 bg-alert/10 px-3 py-1.5 font-mono text-xs font-medium text-alert transition-colors hover:border-alert hover:bg-alert/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alert"
-                                            >
-                                                Decline
-                                            </Link>
-                                        </div>
-                                    </li>
+                                        invitation={invitation}
+                                        species={invitation_species[invitation.game_id] ?? []}
+                                        maxPlayersPerSpecies={max_players_per_species}
+                                    />
                                 ))}
                             </ul>
                         </div>
