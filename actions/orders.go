@@ -53,6 +53,11 @@ type SensorSurveyAllocation struct {
 	TransportFuelAllocated int64
 }
 
+type BroadcastAllocation struct {
+	SensorTechLevel     int64
+	SensorFuelAllocated int64
+}
+
 func LoadEntityTurnPool(ctx context.Context, entityID, nationID, turnNumber int64) (*EntityTurnPool, error) {
 	pool := &EntityTurnPool{
 		EntityID:   entityID,
@@ -158,17 +163,7 @@ func (p *EntityTurnPool) AllocateSensorSurvey(sensorTL, transportTL *int64) (Sen
 		return SensorSurveyAllocation{}, ErrNoOperationalTransports
 	}
 
-	// Each sensor unit consumes TL / 20 fuel units per turn, drawing from the
-	// fractional remainder of whole fuel units already allocated to sensors.
-	sensorFuelNeededTwentieths := chosenSensorTL
-	var sensorFuelToAllocate int64
-	nextReserve := p.SensorFuelReserveTwentieths
-	if nextReserve < sensorFuelNeededTwentieths {
-		deficit := sensorFuelNeededTwentieths - nextReserve
-		sensorFuelToAllocate = (deficit + SensorFuelDivisor - 1) / SensorFuelDivisor
-		nextReserve += sensorFuelToAllocate * SensorFuelDivisor
-	}
-	nextReserve -= sensorFuelNeededTwentieths
+	sensorFuelToAllocate, nextReserve := p.computeSensorFuel(chosenSensorTL)
 
 	transportFuelToAllocate := TransportSurveyFuelCost
 	totalFuelToAllocate := sensorFuelToAllocate + transportFuelToAllocate
@@ -189,6 +184,47 @@ func (p *EntityTurnPool) AllocateSensorSurvey(sensorTL, transportTL *int64) (Sen
 		SensorFuelAllocated:    sensorFuelToAllocate,
 		TransportFuelAllocated: transportFuelToAllocate,
 	}, nil
+}
+
+func (p *EntityTurnPool) AllocateBroadcast(sensorTL *int64) (BroadcastAllocation, error) {
+	if p.Population[models.PopulationProfessional] < 1 {
+		return BroadcastAllocation{}, ErrInsufficientProfessionals
+	}
+
+	chosenSensorTL, ok := p.pickAssembledTechLevel("SENS", sensorTL)
+	if !ok {
+		return BroadcastAllocation{}, ErrNoOperationalSensors
+	}
+
+	sensorFuelToAllocate, nextReserve := p.computeSensorFuel(chosenSensorTL)
+	if p.FuelAvailable < sensorFuelToAllocate {
+		return BroadcastAllocation{}, ErrInsufficientFuel
+	}
+
+	p.Population[models.PopulationProfessional]--
+	p.Assembled["SENS"][chosenSensorTL]--
+	p.FuelAvailable -= sensorFuelToAllocate
+	p.FuelConsumed += sensorFuelToAllocate
+	p.SensorFuelReserveTwentieths = nextReserve
+
+	return BroadcastAllocation{
+		SensorTechLevel:     chosenSensorTL,
+		SensorFuelAllocated: sensorFuelToAllocate,
+	}, nil
+}
+
+// Each sensor unit consumes TL / 20 fuel units per turn, drawing from the
+// fractional remainder of whole fuel units already allocated to sensors.
+func (p *EntityTurnPool) computeSensorFuel(sensorTL int64) (wholeFuelToAllocate, nextReserveTwentieths int64) {
+	needed := sensorTL
+	nextReserve := p.SensorFuelReserveTwentieths
+	if nextReserve < needed {
+		deficit := needed - nextReserve
+		wholeFuelToAllocate = (deficit + SensorFuelDivisor - 1) / SensorFuelDivisor
+		nextReserve += wholeFuelToAllocate * SensorFuelDivisor
+	}
+	nextReserve -= needed
+	return wholeFuelToAllocate, nextReserve
 }
 
 func (p *EntityTurnPool) pickAssembledTechLevel(code string, requested *int64) (int64, bool) {

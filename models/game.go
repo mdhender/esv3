@@ -20,8 +20,9 @@ import (
 type Seed uint64
 
 const (
-	DefaultGameSeed1 Seed = 0x19
-	DefaultGameSeed2 Seed = 0x42
+	DefaultGameSeed1            Seed  = 0x19
+	DefaultGameSeed2            Seed  = 0x42
+	DefaultMaxBroadcastsPerTurn int64 = 10
 )
 
 func ParseSeed(raw string) (Seed, error) {
@@ -140,6 +141,7 @@ type Game struct {
 	Seed1                        Seed      `json:"seed1" db:",default"`
 	Seed2                        Seed      `json:"seed2" db:",default"`
 	DefaultNationAssetTemplateID *int64    `json:"default_nation_asset_template_id"`
+	MaxBroadcastsPerTurn         int64     `json:"max_broadcasts_per_turn" db:",default"`
 	StartedAt                    time.Time `json:"started_at" db:",default"`
 	CreatedAt                    time.Time `json:"created_at"`
 	UpdatedAt                    time.Time `json:"updated_at"`

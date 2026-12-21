@@ -12,6 +12,7 @@ type OrderKind string
 const (
 	OrderKindSensorSurveyPlanet OrderKind = "sensor_survey_planet"
 	OrderKindNaming             OrderKind = "naming"
+	OrderKindBroadcast          OrderKind = "broadcast"
 )
 
 type OrderStatus string
@@ -39,6 +40,7 @@ type Order struct {
 	Entity            *Entity            `json:"entity,omitzero" model:"belongs_to"`
 	SensorSurveyOrder *SensorSurveyOrder `json:"sensor_survey_order,omitzero" model:"has_one"`
 	NamingOrder       *NamingOrder       `json:"naming_order,omitzero" model:"has_one"`
+	BroadcastOrder    *BroadcastOrder    `json:"broadcast_order,omitzero" model:"has_one"`
 }
 
 type SensorSurveyOrder struct {
@@ -186,4 +188,56 @@ type NamingResult struct {
 	UpdatedAt     time.Time `json:"updated_at"`
 
 	NamingOrder *NamingOrder `json:"naming_order,omitzero" model:"belongs_to"`
+}
+
+type BroadcastOrder struct {
+	model.Model
+
+	ID                  int64     `json:"id"`
+	OrderID             int64     `json:"order_id"`
+	SensorTechLevel     *int64    `json:"sensor_tech_level"`
+	SensorFuelAllocated int64     `json:"sensor_fuel_allocated" db:",default"`
+	Message             string    `json:"message"`
+	CreatedAt           time.Time `json:"created_at"`
+	UpdatedAt           time.Time `json:"updated_at"`
+
+	Order      *Order                 `json:"order,omitzero" model:"belongs_to"`
+	Targets    []BroadcastOrderTarget `json:"targets,omitzero" model:"has_many"`
+	Deliveries []BroadcastDelivery    `json:"deliveries,omitzero" model:"has_many"`
+}
+
+type BroadcastOrderTarget struct {
+	model.Model
+
+	ID               int64     `json:"id"`
+	BroadcastOrderID int64     `json:"broadcast_order_id"`
+	TargetEntityID   int64     `json:"target_entity_id"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+
+	BroadcastOrder *BroadcastOrder `json:"broadcast_order,omitzero" model:"belongs_to"`
+	TargetEntity   *Entity         `json:"target_entity,omitzero" model:"belongs_to,foreign_key=target_entity_id"`
+}
+
+type BroadcastDelivery struct {
+	model.Model
+
+	ID                int64     `json:"id"`
+	BroadcastOrderID  int64     `json:"broadcast_order_id"`
+	SenderNationID    int64     `json:"sender_nation_id"`
+	SenderEntityID    int64     `json:"sender_entity_id"`
+	RecipientNationID int64     `json:"recipient_nation_id"`
+	RecipientEntityID int64     `json:"recipient_entity_id"`
+	StarID            int64     `json:"star_id"`
+	TurnNumber        int64     `json:"turn_number"`
+	Message           string    `json:"message"`
+	CreatedAt         time.Time `json:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at"`
+
+	BroadcastOrder  *BroadcastOrder `json:"broadcast_order,omitzero" model:"belongs_to"`
+	SenderNation    *Nation         `json:"sender_nation,omitzero" model:"belongs_to,foreign_key=sender_nation_id"`
+	SenderEntity    *Entity         `json:"sender_entity,omitzero" model:"belongs_to,foreign_key=sender_entity_id"`
+	RecipientNation *Nation         `json:"recipient_nation,omitzero" model:"belongs_to,foreign_key=recipient_nation_id"`
+	RecipientEntity *Entity         `json:"recipient_entity,omitzero" model:"belongs_to,foreign_key=recipient_entity_id"`
+	Star            *Star           `json:"star,omitzero" model:"belongs_to"`
 }

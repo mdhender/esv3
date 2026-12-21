@@ -59,4 +59,8 @@ var All = []db.Migration{
 	{Name: "2026_12_21_181600_widen_orders_kind_column", Run: widenOrdersKindColumn},
 	{Name: "2026_12_21_181700_create_naming_orders_table", Run: createNamingOrdersTable},
 	{Name: "2026_12_21_181800_create_naming_results_table", Run: createNamingResultsTable},
+	{Name: "2026_12_21_182000_add_max_broadcasts_per_turn_to_games_table", Run: addMaxBroadcastsPerTurnToGamesTable},
+	{Name: "2026_12_21_182100_create_broadcast_orders_table", Run: createBroadcastOrdersTable},
+	{Name: "2026_12_21_182200_create_broadcast_order_targets_table", Run: createBroadcastOrderTargetsTable},
+	{Name: "2026_12_21_182300_create_broadcast_deliveries_table", Run: createBroadcastDeliveriesTable},
 }

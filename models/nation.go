@@ -12,14 +12,27 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-const MaxNameRunes = 48
+const (
+	MaxNameRunes             = 48
+	MaxBroadcastMessageRunes = 124
+)
 
 var (
-	ErrEmptyName   = errors.New("name must not be empty")
-	ErrNameTooLong = fmt.Errorf("name must be at most %d characters", MaxNameRunes)
+	ErrEmptyName               = errors.New("name must not be empty")
+	ErrNameTooLong             = fmt.Errorf("name must be at most %d characters", MaxNameRunes)
+	ErrEmptyBroadcastMessage   = errors.New("broadcast message must not be empty")
+	ErrBroadcastMessageTooLong = fmt.Errorf("broadcast message must be at most %d characters", MaxBroadcastMessageRunes)
 )
 
 func NormalizeName(raw string) (string, error) {
+	return normalizeText(raw, MaxNameRunes, ErrEmptyName, ErrNameTooLong)
+}
+
+func NormalizeBroadcastMessage(raw string) (string, error) {
+	return normalizeText(raw, MaxBroadcastMessageRunes, ErrEmptyBroadcastMessage, ErrBroadcastMessageTooLong)
+}
+
+func normalizeText(raw string, maxRunes int, emptyErr, tooLongErr error) (string, error) {
 	cleaned := norm.NFC.String(strings.ToValidUTF8(raw, " "))
 
 	var b strings.Builder
@@ -41,10 +54,10 @@ func NormalizeName(raw string) (string, error) {
 
 	normalized := b.String()
 	if normalized == "" {
-		return "", ErrEmptyName
+		return "", emptyErr
 	}
-	if utf8.RuneCountInString(normalized) > MaxNameRunes {
-		return "", ErrNameTooLong
+	if utf8.RuneCountInString(normalized) > maxRunes {
+		return "", tooLongErr
 	}
 
 	return normalized, nil
