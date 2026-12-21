@@ -165,6 +165,163 @@ export interface NationAssignment {
     player?: Player | null;
 }
 
+export type OreType = 'fuel' | 'gold' | 'metallics' | 'non_metallics';
+
+export interface ClusterBounds {
+    has_bounds: boolean;
+    min_x: number;
+    max_x: number;
+    min_y: number;
+    max_y: number;
+    min_z: number;
+    max_z: number;
+}
+
+export interface DistributionBucket {
+    label: string;
+    count: number;
+}
+
+export interface OreSummary {
+    ore_type: OreType;
+    deposits_count: number;
+    planets_count: number;
+    avg_quality: number;
+    max_quality: number;
+    total_initial_quantity: number;
+}
+
+export interface ClusterSummary {
+    stellia_count: number;
+    stars_count: number;
+    planets_count: number;
+    habitable_planets_count: number;
+    high_habitability_planets_count: number;
+    max_habitability: number;
+    deposits_count: number;
+    claimed_stars_count: number;
+    claimed_planets_count: number;
+    bounds: ClusterBounds;
+    habitability_buckets: DistributionBucket[];
+    star_multiplicity: DistributionBucket[];
+    ore_summaries: OreSummary[];
+}
+
+export interface ClaimedSpeciesRef {
+    id: number;
+    number: number;
+    name: string;
+    home_star_id: number;
+    star_sequence: number;
+}
+
+export interface ClaimedNationRef {
+    id: number;
+    number: number;
+    name: string;
+    home_planet_id: number;
+    star_sequence: number;
+    orbit: number;
+}
+
+export interface ClusterStelliumSummary {
+    id: number;
+    x: number;
+    y: number;
+    z: number;
+    distance_from_origin: number;
+    stars_count: number;
+    planets_count: number;
+    habitable_planets_count: number;
+    max_habitability: number;
+    deposits_count: number;
+    ore_types_count: number;
+    claimed_species: ClaimedSpeciesRef[];
+    claimed_nations: ClaimedNationRef[];
+    nearest_home_distance: number | null;
+    nearest_neighbor_distance: number | null;
+}
+
+export interface PlanetOreSummary {
+    count: number;
+    max_quality: number;
+    total_quantity: number;
+}
+
+export interface PlanetCandidate {
+    id: number;
+    stellium_id: number;
+    star_id: number;
+    x: number;
+    y: number;
+    z: number;
+    star_sequence: number;
+    system_stars_count: number;
+    system_planets_count: number;
+    system_habitable_count: number;
+    orbit: number;
+    habitability: number;
+    classification: string | null;
+    distance_from_origin: number;
+    nearest_home_distance: number | null;
+    deposits_count: number;
+    ore_types_count: number;
+    system_ore_types_count: number;
+    ore_breakdown: Partial<Record<OreType, PlanetOreSummary>>;
+    claimed_species: ClaimedSpeciesRef | null;
+    claimed_nations: ClaimedNationRef[];
+}
+
+export interface StelliumDepositDetail {
+    id: number;
+    ore_type: OreType;
+    quality: number;
+    initial_quantity: number;
+    current_quantity: number | null;
+    current_turn: number | null;
+}
+
+export interface StelliumPlanetDetail {
+    id: number;
+    orbit: number;
+    habitability: number;
+    classification: string | null;
+    claimed_nations: ClaimedNationRef[];
+    deposits: StelliumDepositDetail[];
+}
+
+export interface StelliumStarDetail {
+    id: number;
+    sequence: number;
+    claimed_species: ClaimedSpeciesRef | null;
+    planets: StelliumPlanetDetail[];
+}
+
+export interface StelliumNeighbor {
+    id: number;
+    x: number;
+    y: number;
+    z: number;
+    distance: number;
+    stars_count: number;
+    planets_count: number;
+    habitable_planets_count: number;
+    max_habitability: number;
+    has_claimed_species: boolean;
+}
+
+export interface HomeStarDistance {
+    species_id: number;
+    species_number: number;
+    species_name: string;
+    stellium_id: number;
+    x: number;
+    y: number;
+    z: number;
+    star_sequence: number;
+    distance: number;
+}
+
 export interface PlayerGamesSummary {
     enrolled: number;
     active: number;

@@ -126,6 +126,12 @@ export default function Show({
                             </Link>
                         )}
                         <Link
+                            href={`/gamemaster/games/${game.id}/cluster`}
+                            className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry"
+                        >
+                            Inspect Cluster →
+                        </Link>
+                        <Link
                             href={`/gamemaster/games/${game.id}/nations`}
                             className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry"
                         >

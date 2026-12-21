@@ -11,6 +11,9 @@ import (
 	"app/handlers/admingamegamemasters"
 	"app/handlers/admingames"
 	"app/handlers/dashboard"
+	"app/handlers/gameclusterplanets"
+	"app/handlers/gameclusters"
+	"app/handlers/gameclusterstellia"
 	"app/handlers/gamegamemasters"
 	"app/handlers/gameimports"
 	"app/handlers/gameinvitations"
@@ -65,6 +68,10 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 			route.Get("/games/{game}/import", gameimports.Create).Name("games.import.create")
 			route.Post("/games/{game}/import", gameimports.Store).Name("games.import.store")
+
+			route.Get("/games/{game}/cluster", gameclusters.Show).Name("games.cluster.show")
+			route.Get("/games/{game}/cluster/planets", gameclusterplanets.Index).Name("games.cluster.planets.index")
+			route.Get("/games/{game}/cluster/stellia/{stellium}", gameclusterstellia.Show).Name("games.cluster.stellia.show")
 
 			route.Post("/games/{game}/stage", gamestages.Store).Name("games.stages.store")
 

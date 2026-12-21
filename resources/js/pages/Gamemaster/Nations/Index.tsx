@@ -89,6 +89,21 @@ export default function Index({
                             <strong className="font-medium text-starlight">{game.title}</strong>.
                         </p>
                     </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                            href={`/gamemaster/games/${game.id}/cluster`}
+                            className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-3.5 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry"
+                        >
+                            Inspect Cluster →
+                        </Link>
+                        <Link
+                            href={`/gamemaster/games/${game.id}/cluster/planets`}
+                            className="rounded-lg border border-brass/50 bg-brass/15 px-3.5 py-2 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                        >
+                            Homeworld Candidates →
+                        </Link>
+                    </div>
                 </div>
 
                 <dl className="mt-6 grid grid-cols-2 gap-3 border-t border-nebula/15 pt-6 font-mono sm:grid-cols-4">
