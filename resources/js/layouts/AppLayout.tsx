@@ -5,17 +5,13 @@ import { ClusterEmblem } from '../components/ClusterEmblem';
 import type { SharedProps, User } from '../types';
 
 function roleLabels(user: User): string[] {
-    const roles: string[] = [];
     if (user.is_admin) {
-        roles.push('Administrator');
+        return ['Administrator'];
     }
     if (user.is_gamemaster) {
-        roles.push('Gamemaster');
+        return ['Gamemaster'];
     }
-    if (roles.length === 0) {
-        roles.push('Player');
-    }
-    return roles;
+    return ['Player'];
 }
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -25,6 +21,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
     const notice = flashStatus ?? (typeof status === 'string' ? status : null);
     const user = auth.user;
     const impersonator = auth.impersonator;
+    const isDashboard = page.url === '/dashboard' || page.url.startsWith('/dashboard?');
+    const isGamemasterGames = page.url.startsWith('/gamemaster/games');
 
     return (
         <div className="starfield-grid flex min-h-screen flex-col bg-void font-sans text-starlight">
@@ -54,15 +52,45 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
             <header className="sticky top-0 z-30 border-b border-brass/15 bg-void/90 backdrop-blur-md">
                 <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
-                    <Link
-                        href="/dashboard"
-                        className="flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brass"
-                    >
-                        <ClusterEmblem className="h-8 w-8 shrink-0 text-brass-bright" />
-                        <span className="font-display text-base font-semibold tracking-wider text-starlight uppercase">
-                            Epimethean Skies
-                        </span>
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-6">
+                        <Link
+                            href="/dashboard"
+                            className="flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brass"
+                        >
+                            <ClusterEmblem className="h-8 w-8 shrink-0 text-brass-bright" />
+                            <span className="font-display text-base font-semibold tracking-wider text-starlight uppercase">
+                                Epimethean Skies
+                            </span>
+                        </Link>
+
+                        {user && (
+                            <nav aria-label="Primary" className="flex items-center gap-1.5">
+                                <Link
+                                    href="/dashboard"
+                                    className={`rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
+                                        isDashboard
+                                            ? 'bg-console-raised text-brass-bright'
+                                            : 'text-nebula hover:bg-console hover:text-starlight'
+                                    }`}
+                                >
+                                    Console
+                                </Link>
+
+                                {user.is_gamemaster && !user.is_admin && (
+                                    <Link
+                                        href="/gamemaster/games"
+                                        className={`rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
+                                            isGamemasterGames
+                                                ? 'bg-console-raised text-telemetry'
+                                                : 'text-nebula hover:bg-console hover:text-starlight'
+                                        }`}
+                                    >
+                                        Games
+                                    </Link>
+                                )}
+                            </nav>
+                        )}
+                    </div>
 
                     {user && (
                         <nav aria-label="Account" className="flex flex-wrap items-center gap-4">

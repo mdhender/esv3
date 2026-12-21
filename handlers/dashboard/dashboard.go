@@ -24,7 +24,20 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
+	managedGamesCount := 0
+	if user.IsGamemaster && !user.IsAdmin {
+		var err error
+		managedGamesCount, err = model.Query[models.GameGamemaster]().
+			WhereEq("user_id", user.ID).
+			WhereEq("is_active", true).
+			Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+	}
+
 	return inertia.Render("Dashboard", inertia.Props{
-		"accounts": accounts,
+		"accounts":            accounts,
+		"managed_games_count": managedGamesCount,
 	})
 }

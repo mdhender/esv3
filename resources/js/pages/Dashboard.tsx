@@ -5,22 +5,21 @@ import type { SharedProps, User } from '../types';
 
 interface DashboardProps {
     accounts: User[];
+    managed_games_count: number;
 }
 
 function RoleBadges({ user }: { user: User }) {
     return (
         <div className="flex flex-wrap items-center gap-1.5">
-            {user.is_admin && (
+            {user.is_admin ? (
                 <span className="rounded-full border border-alert/40 bg-alert/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-alert">
                     Administrator
                 </span>
-            )}
-            {user.is_gamemaster && (
+            ) : user.is_gamemaster ? (
                 <span className="rounded-full border border-telemetry/40 bg-telemetry/15 px-2.5 py-0.5 font-mono text-[11px] font-medium text-telemetry">
                     Gamemaster
                 </span>
-            )}
-            {!user.is_admin && !user.is_gamemaster && (
+            ) : (
                 <span className="rounded-full border border-brass/35 bg-brass/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-brass-bright">
                     Player
                 </span>
@@ -29,7 +28,7 @@ function RoleBadges({ user }: { user: User }) {
     );
 }
 
-export default function Dashboard({ accounts }: DashboardProps) {
+export default function Dashboard({ accounts, managed_games_count }: DashboardProps) {
     const { auth } = usePage<SharedProps>().props;
     const user = auth.user;
     const impersonator = auth.impersonator;
@@ -54,6 +53,41 @@ export default function Dashboard({ accounts }: DashboardProps) {
                     <RoleBadges user={user} />
                 </div>
             </section>
+
+            {user.is_gamemaster && !user.is_admin && (
+                <section className="mt-8 rounded-2xl border border-telemetry/30 bg-console p-6 sm:p-8">
+                    <div className="flex flex-wrap items-center justify-between gap-6">
+                        <div>
+                            <p className="font-mono text-xs tracking-wider text-telemetry">
+                                GAMEMASTER // CAMPAIGN OPERATIONS
+                            </p>
+                            <h2 className="mt-2 font-display text-xl font-semibold text-starlight">
+                                Manage Your Games
+                            </h2>
+                            <p className="mt-1 text-sm text-nebula">
+                                {managed_games_count === 0
+                                    ? 'You are not currently assigned to any active games.'
+                                    : `You are currently an active gamemaster for ${managed_games_count} ${managed_games_count === 1 ? 'game' : 'games'}.`}
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                            <Link
+                                href="/gamemaster/games/create"
+                                className="rounded-lg border border-brass bg-brass px-4 py-2 font-display text-sm font-semibold text-void transition-colors hover:bg-brass-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass-bright"
+                            >
+                                New Game
+                            </Link>
+                            <Link
+                                href="/gamemaster/games"
+                                className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry"
+                            >
+                                Open Campaign Registry →
+                            </Link>
+                        </div>
+                    </div>
+                </section>
+            )}
 
             {user.is_admin && !impersonator && (
                 <section className="mt-8 rounded-2xl border border-alert/30 bg-console p-6 sm:p-8">

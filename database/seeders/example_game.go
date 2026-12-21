@@ -2,6 +2,7 @@ package seeders
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"go.laravel.com/db"
@@ -35,7 +36,11 @@ func exampleGame(ctx context.Context) error {
 		return fmt.Errorf("seed example game: %w", err)
 	}
 	if !created {
-		return nil
+		return ensureExampleGameGamemaster(ctx, game.ID)
+	}
+
+	if err := ensureExampleGameGamemaster(ctx, game.ID); err != nil {
+		return err
 	}
 
 	for i := range exampleStelliaCount {
@@ -88,6 +93,42 @@ func exampleGame(ctx context.Context) error {
 				}
 			}
 		}
+	}
+
+	return nil
+}
+
+func ensureExampleGameGamemaster(ctx context.Context, gameID int64) error {
+	admins, err := model.Query[models.User]().WhereEq("is_admin", true).Get(ctx)
+	if err != nil {
+		return fmt.Errorf("find seeded administrators: %w", err)
+	}
+
+	for _, admin := range admins {
+		_, _, err := model.FirstOrCreate[models.GameGamemaster](ctx,
+			db.Values{"game_id": gameID, "user_id": admin.ID},
+			db.Values{"is_active": true},
+		)
+		if err != nil {
+			return fmt.Errorf("seed example game administrator %d: %w", admin.ID, err)
+		}
+	}
+
+	gm, err := model.Query[models.User]().WhereEq("email", "gamemaster@example.com").First(ctx)
+	var notFound *db.NotFoundError
+	if errors.As(err, &notFound) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("find seeded gamemaster: %w", err)
+	}
+
+	_, _, err = model.FirstOrCreate[models.GameGamemaster](ctx,
+		db.Values{"game_id": gameID, "user_id": gm.ID},
+		db.Values{"is_active": true},
+	)
+	if err != nil {
+		return fmt.Errorf("seed example game gamemaster: %w", err)
 	}
 
 	return nil

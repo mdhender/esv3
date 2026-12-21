@@ -1,8 +1,10 @@
 package models
 
 import (
+	"context"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 )
 
@@ -26,14 +28,23 @@ type Game struct {
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 
-	Gamemasters []GameGamemaster `json:"gamemasters,omitzero" model:"has_many"`
-	Players     []Player         `json:"players,omitzero" model:"has_many"`
-	Stellia     []Stellium       `json:"stellia,omitzero" model:"has_many"`
-	Species     []Species        `json:"species,omitzero" model:"has_many"`
-	Nations     []Nation         `json:"nations,omitzero" model:"has_many"`
-	ItemTypes   []ItemType       `json:"item_types,omitzero" model:"has_many"`
-	Entities    []Entity         `json:"entities,omitzero" model:"has_many"`
-	Turns       []Turn           `json:"turns,omitzero" model:"has_many"`
+	Gamemasters     []GameGamemaster `json:"gamemasters,omitzero" model:"has_many"`
+	Players         []Player         `json:"players,omitzero" model:"has_many"`
+	GameInvitations []GameInvitation `json:"game_invitations,omitzero" model:"has_many"`
+	Stellia         []Stellium       `json:"stellia,omitzero" model:"has_many"`
+	Species         []Species        `json:"species,omitzero" model:"has_many"`
+	Nations         []Nation         `json:"nations,omitzero" model:"has_many"`
+	ItemTypes       []ItemType       `json:"item_types,omitzero" model:"has_many"`
+	Entities        []Entity         `json:"entities,omitzero" model:"has_many"`
+	Turns           []Turn           `json:"turns,omitzero" model:"has_many"`
+
+	GamemastersCount *int `json:"gamemasters_count,omitzero" model:"count"`
+	PlayersCount     *int `json:"players_count,omitzero" model:"count"`
+	StelliaCount     *int `json:"stellia_count,omitzero" model:"count"`
+	SpeciesCount     *int `json:"species_count,omitzero" model:"count"`
+	NationsCount     *int `json:"nations_count,omitzero" model:"count"`
+	EntitiesCount    *int `json:"entities_count,omitzero" model:"count"`
+	TurnsCount       *int `json:"turns_count,omitzero" model:"count"`
 }
 
 func (g Game) NextStage() (GameStage, bool) {
@@ -53,6 +64,44 @@ func (g Game) CanAdvanceTo(next GameStage) bool {
 	expected, ok := g.NextStage()
 
 	return ok && expected == next
+}
+
+func ManageGames() auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		if user.IsAdmin {
+			return auth.Deny("Administrators must impersonate a gamemaster to manage games.")
+		}
+		if !user.IsGamemaster {
+			return auth.Deny("Only gamemasters may manage games.")
+		}
+
+		return nil
+	}
+}
+
+func ManageGame(game *Game) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		if user.IsAdmin {
+			return auth.Deny("Administrators must impersonate a gamemaster to manage games.")
+		}
+		if !user.IsGamemaster {
+			return auth.Deny("Only gamemasters may manage games.")
+		}
+
+		assigned, err := model.Query[GameGamemaster]().
+			WhereEq("game_id", game.ID).
+			WhereEq("user_id", user.ID).
+			WhereEq("is_active", true).
+			Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if !assigned {
+			return auth.DenyAsNotFound()
+		}
+
+		return nil
+	}
 }
 
 type GameGamemaster struct {
