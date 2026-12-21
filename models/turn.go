@@ -23,6 +23,8 @@ type Turn struct {
 	GameID     int64      `json:"game_id"`
 	Number     int64      `json:"number"`
 	Status     TurnStatus `json:"status" db:",default"`
+	Seed1      Seed       `json:"seed1" db:",default"`
+	Seed2      Seed       `json:"seed2" db:",default"`
 	DueAt      *time.Time `json:"due_at"`
 	LockedAt   *time.Time `json:"locked_at"`
 	ReleasedAt *time.Time `json:"released_at"`

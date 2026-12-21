@@ -110,9 +110,21 @@ export default function Show({
                                 ? ` · Started ${formatUtcDate(game.started_at)}`
                                 : ''}
                         </p>
+                        <p className="mt-1.5 font-mono text-xs text-nebula/75">
+                            Master Seeds: <span className="text-starlight/90">{game.seed1}</span> /{' '}
+                            <span className="text-starlight/90">{game.seed2}</span>
+                        </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
+                        {game.stage === 'setup' && (
+                            <Link
+                                href={`/gamemaster/games/${game.id}/import`}
+                                className="rounded-lg border border-brass/50 bg-brass/15 px-4 py-2 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                            >
+                                Import Data
+                            </Link>
+                        )}
                         <Link
                             href={`/gamemaster/games/${game.id}/nations`}
                             className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry"

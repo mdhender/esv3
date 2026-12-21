@@ -12,6 +12,7 @@ import (
 	"app/handlers/admingames"
 	"app/handlers/dashboard"
 	"app/handlers/gamegamemasters"
+	"app/handlers/gameimports"
 	"app/handlers/gameinvitations"
 	"app/handlers/gamenations"
 	"app/handlers/gameplayers"
@@ -61,6 +62,9 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/games/{game}", games.Show).Name("games.show")
 			route.Get("/games/{game}/edit", games.Edit).Name("games.edit")
 			route.Patch("/games/{game}", games.Update).Name("games.update")
+
+			route.Get("/games/{game}/import", gameimports.Create).Name("games.import.create")
+			route.Post("/games/{game}/import", gameimports.Store).Name("games.import.store")
 
 			route.Post("/games/{game}/stage", gamestages.Store).Name("games.stages.store")
 

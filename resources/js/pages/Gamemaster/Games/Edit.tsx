@@ -89,6 +89,66 @@ export default function Edit({ game }: EditProps) {
                                     )}
                                 </div>
 
+                                <div className="border-t border-nebula/15 pt-5">
+                                    <p className="font-mono text-xs font-medium tracking-wider text-telemetry uppercase">
+                                        Master RNG Seeds
+                                    </p>
+                                    <p className="mt-1 text-xs text-nebula">
+                                        64-bit hexadecimal seeds used for the next turn&apos;s deterministic engine run.
+                                        You can update these between turns; each turn records the seeds it ran with for
+                                        replay.
+                                    </p>
+                                    <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                                        <div>
+                                            <label
+                                                htmlFor="seed1"
+                                                className="block font-mono text-xs font-medium tracking-wider text-nebula uppercase"
+                                            >
+                                                Seed 1 (Hex)
+                                            </label>
+                                            <input
+                                                id="seed1"
+                                                name="seed1"
+                                                type="text"
+                                                maxLength={18}
+                                                defaultValue={game.seed1}
+                                                aria-invalid={Boolean(errors.seed1)}
+                                                aria-describedby={errors.seed1 ? 'seed1-error' : undefined}
+                                                className="mt-1.5 block w-full rounded-lg border border-nebula/25 bg-void px-3.5 py-2.5 font-mono text-sm text-starlight placeholder-nebula/50 transition-colors focus:border-brass focus:outline-none"
+                                            />
+                                            {errors.seed1 && (
+                                                <p id="seed1-error" role="alert" className="mt-1.5 text-xs text-alert">
+                                                    {errors.seed1}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div>
+                                            <label
+                                                htmlFor="seed2"
+                                                className="block font-mono text-xs font-medium tracking-wider text-nebula uppercase"
+                                            >
+                                                Seed 2 (Hex)
+                                            </label>
+                                            <input
+                                                id="seed2"
+                                                name="seed2"
+                                                type="text"
+                                                maxLength={18}
+                                                defaultValue={game.seed2}
+                                                aria-invalid={Boolean(errors.seed2)}
+                                                aria-describedby={errors.seed2 ? 'seed2-error' : undefined}
+                                                className="mt-1.5 block w-full rounded-lg border border-nebula/25 bg-void px-3.5 py-2.5 font-mono text-sm text-starlight placeholder-nebula/50 transition-colors focus:border-brass focus:outline-none"
+                                            />
+                                            {errors.seed2 && (
+                                                <p id="seed2-error" role="alert" className="mt-1.5 text-xs text-alert">
+                                                    {errors.seed2}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <div className="flex flex-wrap items-center justify-end gap-3 border-t border-nebula/15 pt-5">
                                     <Link
                                         href={`/gamemaster/games/${game.id}`}

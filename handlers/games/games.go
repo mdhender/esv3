@@ -43,12 +43,16 @@ func (f *StoreGame) Rules() validation.Rules {
 type UpdateGame struct {
 	Title       string  `json:"title"`
 	Description *string `json:"description"`
+	Seed1       *string `json:"seed1"`
+	Seed2       *string `json:"seed2"`
 }
 
 func (f *UpdateGame) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.Title, rule.Required, rule.Max(255)),
 		rule.Field(&f.Description, rule.Max(4000)),
+		rule.Field(&f.Seed1, rule.Max(18)),
+		rule.Field(&f.Seed2, rule.Max(18)),
 	)
 }
 
@@ -270,10 +274,26 @@ func Update(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	if err := model.Update(r, &game, db.Values{
+	values := db.Values{
 		"title":       form.Title,
 		"description": form.Description,
-	}); err != nil {
+	}
+	if form.Seed1 != nil && *form.Seed1 != "" {
+		parsed, err := models.ParseSeed(*form.Seed1)
+		if err != nil {
+			return web.Invalid("seed1", "Seed 1 must be a valid 64-bit hexadecimal value (1–16 hex digits).")
+		}
+		values["seed1"] = parsed
+	}
+	if form.Seed2 != nil && *form.Seed2 != "" {
+		parsed, err := models.ParseSeed(*form.Seed2)
+		if err != nil {
+			return web.Invalid("seed2", "Seed 2 must be a valid 64-bit hexadecimal value (1–16 hex digits).")
+		}
+		values["seed2"] = parsed
+	}
+
+	if err := model.Update(r, &game, values); err != nil {
 		return web.Fail(err)
 	}
 

@@ -2,11 +2,124 @@ package models
 
 import (
 	"context"
+	"crypto/rand"
+	"database/sql/driver"
+	"encoding/binary"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/model"
 )
+
+// Seed is a 64-bit unsigned RNG seed stored as a 16-character lowercase hex
+// string in SQL and JSON so full uint64 precision survives SQLite/Postgres and JS.
+type Seed uint64
+
+const (
+	DefaultGameSeed1 Seed = 0x19
+	DefaultGameSeed2 Seed = 0x42
+)
+
+func ParseSeed(raw string) (Seed, error) {
+	trimmed := strings.TrimSpace(raw)
+	trimmed = strings.TrimPrefix(trimmed, "0x")
+	trimmed = strings.TrimPrefix(trimmed, "0X")
+	if trimmed == "" || len(trimmed) > 16 {
+		return 0, fmt.Errorf("invalid seed %q: expected 1 to 16 hex digits", raw)
+	}
+
+	v, err := strconv.ParseUint(trimmed, 16, 64)
+	if err != nil {
+		return 0, fmt.Errorf("invalid seed %q: %w", raw, err)
+	}
+
+	return Seed(v), nil
+}
+
+func RandomSeed() (Seed, error) {
+	var buf [8]byte
+	if _, err := rand.Read(buf[:]); err != nil {
+		return 0, fmt.Errorf("generate random seed: %w", err)
+	}
+
+	return Seed(binary.BigEndian.Uint64(buf[:])), nil
+}
+
+func (s Seed) Uint64() uint64 {
+	return uint64(s)
+}
+
+func (s Seed) String() string {
+	return fmt.Sprintf("%016x", uint64(s))
+}
+
+func (s Seed) Value() (driver.Value, error) {
+	return s.String(), nil
+}
+
+func (s *Seed) Scan(src any) error {
+	switch v := src.(type) {
+	case nil:
+		*s = 0
+		return nil
+	case string:
+		parsed, err := ParseSeed(v)
+		if err != nil {
+			return err
+		}
+		*s = parsed
+		return nil
+	case []byte:
+		parsed, err := ParseSeed(string(v))
+		if err != nil {
+			return err
+		}
+		*s = parsed
+		return nil
+	case int64:
+		*s = Seed(uint64(v))
+		return nil
+	case uint64:
+		*s = Seed(v)
+		return nil
+	default:
+		return fmt.Errorf("cannot scan %T into Seed", src)
+	}
+}
+
+func (s Seed) MarshalJSON() ([]byte, error) {
+	return json.Marshal(s.String())
+}
+
+func (s *Seed) UnmarshalJSON(data []byte) error {
+	trimmed := strings.TrimSpace(string(data))
+	if trimmed == "null" {
+		*s = 0
+		return nil
+	}
+
+	var str string
+	if err := json.Unmarshal(data, &str); err == nil {
+		parsed, err := ParseSeed(str)
+		if err != nil {
+			return err
+		}
+		*s = parsed
+		return nil
+	}
+
+	var num uint64
+	if err := json.Unmarshal(data, &num); err == nil {
+		*s = Seed(num)
+		return nil
+	}
+
+	return fmt.Errorf("invalid seed JSON value %s", trimmed)
+}
 
 type GameStage string
 
@@ -24,6 +137,8 @@ type Game struct {
 	Title       string    `json:"title"`
 	Description *string   `json:"description"`
 	Stage       GameStage `json:"stage" db:",default"`
+	Seed1       Seed      `json:"seed1" db:",default"`
+	Seed2       Seed      `json:"seed2" db:",default"`
 	StartedAt   time.Time `json:"started_at" db:",default"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`

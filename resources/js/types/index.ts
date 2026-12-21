@@ -18,6 +18,8 @@ export interface Game {
     title: string;
     description: string | null;
     stage: GameStage;
+    seed1: string;
+    seed2: string;
     started_at: string;
     created_at: string;
     updated_at: string;
@@ -73,6 +75,8 @@ export interface Turn {
     game_id: number;
     number: number;
     status: TurnStatus;
+    seed1: string;
+    seed2: string;
     due_at: string | null;
     locked_at: string | null;
     released_at: string | null;

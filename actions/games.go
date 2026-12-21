@@ -35,6 +35,8 @@ func CreateGame(ctx context.Context, creator *models.User, title string, descrip
 			Title:       title,
 			Description: description,
 			Stage:       models.GameStageSetup,
+			Seed1:       models.DefaultGameSeed1,
+			Seed2:       models.DefaultGameSeed2,
 		}
 		if err := model.Create(ctx, &game); err != nil {
 			return fmt.Errorf("create game: %w", err)
