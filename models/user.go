@@ -49,3 +49,16 @@ func (u User) AuthRememberToken() string {
 func CurrentUser(ctx context.Context) *User {
 	return auth.User[User](ctx)
 }
+
+func ImpersonateUser(target *User) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		if !user.IsAdmin {
+			return auth.Deny("Only administrators may impersonate other accounts.")
+		}
+		if user.ID == target.ID {
+			return auth.Deny("You cannot impersonate your own account.")
+		}
+
+		return nil
+	}
+}

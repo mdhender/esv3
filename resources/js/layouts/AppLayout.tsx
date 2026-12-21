@@ -1,0 +1,103 @@
+import { Link, usePage } from '@inertiajs/react';
+import type { ReactNode } from 'react';
+
+import { ClusterEmblem } from '../components/ClusterEmblem';
+import type { SharedProps, User } from '../types';
+
+function roleLabels(user: User): string[] {
+    const roles: string[] = [];
+    if (user.is_admin) {
+        roles.push('Administrator');
+    }
+    if (user.is_gamemaster) {
+        roles.push('Gamemaster');
+    }
+    if (roles.length === 0) {
+        roles.push('Player');
+    }
+    return roles;
+}
+
+export function AppLayout({ children }: { children: ReactNode }) {
+    const page = usePage<SharedProps>();
+    const { auth, status } = page.props;
+    const flashStatus = typeof page.flash?.status === 'string' ? page.flash.status : null;
+    const notice = flashStatus ?? (typeof status === 'string' ? status : null);
+    const user = auth.user;
+    const impersonator = auth.impersonator;
+
+    return (
+        <div className="starfield-grid flex min-h-screen flex-col bg-void font-sans text-starlight">
+            {impersonator && user && (
+                <div
+                    role="status"
+                    className="border-b border-alert/40 bg-alert/15 px-5 py-2.5 text-sm text-starlight sm:px-8"
+                >
+                    <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3">
+                        <p className="font-mono text-xs sm:text-sm">
+                            <span className="font-semibold text-alert">IMPERSONATION ACTIVE</span>
+                            <span className="mx-2 text-nebula/60">//</span>
+                            Acting as <strong className="font-semibold text-starlight">{user.name}</strong> (
+                            {user.email}) — Administrator: {impersonator.name}
+                        </p>
+                        <Link
+                            href="/impersonations"
+                            method="delete"
+                            as="button"
+                            className="cursor-pointer rounded-md border border-alert/60 bg-alert/20 px-3 py-1 font-mono text-xs font-medium text-starlight transition-colors hover:border-alert hover:bg-alert/35 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alert"
+                        >
+                            End Impersonation
+                        </Link>
+                    </div>
+                </div>
+            )}
+
+            <header className="sticky top-0 z-30 border-b border-brass/15 bg-void/90 backdrop-blur-md">
+                <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
+                    <Link
+                        href="/dashboard"
+                        className="flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brass"
+                    >
+                        <ClusterEmblem className="h-8 w-8 shrink-0 text-brass-bright" />
+                        <span className="font-display text-base font-semibold tracking-wider text-starlight uppercase">
+                            Epimethean Skies
+                        </span>
+                    </Link>
+
+                    {user && (
+                        <nav aria-label="Account" className="flex flex-wrap items-center gap-4">
+                            <div className="flex items-center gap-2.5 text-sm">
+                                <span className="font-medium text-starlight">{user.name}</span>
+                                <span className="hidden font-mono text-xs text-nebula sm:inline">
+                                    ({roleLabels(user).join(' / ')})
+                                </span>
+                            </div>
+
+                            <Link
+                                href="/logout"
+                                method="post"
+                                as="button"
+                                className="cursor-pointer rounded-md border border-nebula/30 bg-console px-3.5 py-1.5 font-mono text-xs font-medium text-starlight transition-colors hover:border-brass/60 hover:bg-console-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                            >
+                                {impersonator ? 'Log out (End Impersonation)' : 'Log out'}
+                            </Link>
+                        </nav>
+                    )}
+                </div>
+            </header>
+
+            <main className="mx-auto w-full max-w-6xl grow px-5 py-10 sm:px-8">
+                {notice && (
+                    <div
+                        role="status"
+                        className="mb-6 rounded-lg border border-telemetry/35 bg-telemetry/10 px-4 py-3 font-mono text-xs text-telemetry"
+                    >
+                        {notice}
+                    </div>
+                )}
+
+                {children}
+            </main>
+        </div>
+    );
+}

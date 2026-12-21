@@ -1,6 +1,8 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 
+import { ClusterEmblem } from '../components/ClusterEmblem';
 import { StarClusterArtwork } from '../components/StarClusterArtwork';
+import type { SharedProps } from '../types';
 
 interface Pillar {
     code: string;
@@ -126,6 +128,8 @@ const ROLE_DOSSIERS: RoleDossier[] = [
 ];
 
 export default function Welcome() {
+    const { auth } = usePage<SharedProps>().props;
+
     return (
         <>
             <Head>
@@ -169,12 +173,21 @@ export default function Welcome() {
                             <a href="#roles" className="transition-colors hover:text-starlight">
                                 Command Roles
                             </a>
-                            <a
-                                href="#access"
-                                className="rounded-md border border-brass/40 bg-brass/10 px-3.5 py-1.5 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/20"
-                            >
-                                Invitation Only
-                            </a>
+                            {auth.user ? (
+                                <Link
+                                    href="/dashboard"
+                                    className="rounded-md border border-brass/50 bg-brass/15 px-3.5 py-1.5 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/25"
+                                >
+                                    Dashboard
+                                </Link>
+                            ) : (
+                                <Link
+                                    href="/login"
+                                    className="rounded-md border border-brass/50 bg-brass/15 px-3.5 py-1.5 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/25"
+                                >
+                                    Sign In
+                                </Link>
+                            )}
                         </nav>
                     </div>
                 </header>
@@ -415,22 +428,5 @@ export default function Welcome() {
                 </footer>
             </div>
         </>
-    );
-}
-
-function ClusterEmblem({ className }: { className?: string }) {
-    return (
-        <svg
-            viewBox="0 0 36 36"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            aria-hidden="true"
-            className={className}
-        >
-            <circle cx="18" cy="18" r="15" stroke="currentColor" strokeWidth="1.5" strokeOpacity="0.65" />
-            <ellipse cx="18" cy="18" rx="14" ry="6" transform="rotate(-28 18 18)" stroke="#4fd1c5" strokeWidth="1.35" />
-            <circle cx="18" cy="18" r="3.75" fill="currentColor" />
-            <circle cx="28" cy="12" r="2" fill="#e06c53" />
-        </svg>
     );
 }
