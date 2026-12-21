@@ -118,6 +118,38 @@ func ManageGame(game *Game) auth.Ability[User] {
 	}
 }
 
+func PlayGames() auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		if user.IsAdmin {
+			return auth.Deny("Administrators are not allowed to play in games.")
+		}
+
+		return nil
+	}
+}
+
+func PlayGame(game *Game) auth.Ability[User] {
+	return func(ctx context.Context, user *User) error {
+		if user.IsAdmin {
+			return auth.Deny("Administrators are not allowed to play in games.")
+		}
+
+		enrolled, err := model.Query[Player]().
+			WhereEq("game_id", game.ID).
+			WhereEq("user_id", user.ID).
+			WhereEq("is_active", true).
+			Exists(ctx)
+		if err != nil {
+			return err
+		}
+		if !enrolled {
+			return auth.DenyAsNotFound()
+		}
+
+		return nil
+	}
+}
+
 type GameGamemaster struct {
 	model.Model
 

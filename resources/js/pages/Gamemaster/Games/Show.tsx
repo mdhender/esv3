@@ -112,12 +112,20 @@ export default function Show({
                         </p>
                     </div>
 
-                    <Link
-                        href={`/gamemaster/games/${game.id}/edit`}
-                        className="rounded-lg border border-nebula/30 bg-void px-4 py-2 font-mono text-xs font-medium text-starlight transition-colors hover:border-brass/60 hover:text-brass-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
-                    >
-                        Edit Details
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <Link
+                            href={`/gamemaster/games/${game.id}/nations`}
+                            className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry"
+                        >
+                            Species & Nations →
+                        </Link>
+                        <Link
+                            href={`/gamemaster/games/${game.id}/edit`}
+                            className="rounded-lg border border-nebula/30 bg-void px-4 py-2 font-mono text-xs font-medium text-starlight transition-colors hover:border-brass/60 hover:text-brass-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                        >
+                            Edit Details
+                        </Link>
+                    </div>
                 </div>
 
                 <dl className="mt-6 grid grid-cols-2 gap-3 border-t border-nebula/15 pt-6 sm:grid-cols-5">

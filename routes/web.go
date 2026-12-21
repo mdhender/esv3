@@ -13,10 +13,16 @@ import (
 	"app/handlers/dashboard"
 	"app/handlers/gamegamemasters"
 	"app/handlers/gameinvitations"
+	"app/handlers/gamenations"
 	"app/handlers/gameplayers"
 	"app/handlers/games"
+	"app/handlers/gamespecies"
 	"app/handlers/gamestages"
 	"app/handlers/impersonations"
+	"app/handlers/nationassignments"
+	"app/handlers/playergamepreferences"
+	"app/handlers/playergames"
+	"app/handlers/playerinvitations"
 	"app/handlers/sessions"
 	"app/handlers/welcome"
 )
@@ -34,6 +40,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 		route.Get("/dashboard", dashboard.Show).Name("dashboard")
 		route.Post("/impersonations/{user}", impersonations.Store).Name("impersonations.store")
 		route.Delete("/impersonations", impersonations.Destroy).Name("impersonations.destroy")
+
+		route.Get("/games", playergames.Index).Name("games.index")
+		route.Get("/games/{game}", playergames.Show).Name("games.show")
+		route.Patch("/games/{game}/preferences", playergamepreferences.Update).Name("games.preferences.update")
+		route.Patch("/game-invitations/{invitation}", playerinvitations.Update).Name("game-invitations.update")
 
 		route.Prefix("/admin").Name("admin.").Group(func(route *routing.Router) {
 			route.Get("/games", admingames.Index).Name("games.index")
@@ -60,6 +71,19 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 			route.Post("/games/{game}/invitations", gameinvitations.Store).Name("games.invitations.store")
 			route.Delete("/games/{game}/invitations/{invitation}", gameinvitations.Destroy).Name("games.invitations.destroy")
+
+			route.Post("/games/{game}/species", gamespecies.Store).Name("games.species.store")
+			route.Patch("/games/{game}/species/{species}", gamespecies.Update).Name("games.species.update")
+			route.Delete("/games/{game}/species/{species}", gamespecies.Destroy).Name("games.species.destroy")
+
+			route.Get("/games/{game}/nations", gamenations.Index).Name("games.nations.index")
+			route.Post("/games/{game}/nations", gamenations.Store).Name("games.nations.store")
+			route.Get("/games/{game}/nations/{nation}/edit", gamenations.Edit).Name("games.nations.edit")
+			route.Patch("/games/{game}/nations/{nation}", gamenations.Update).Name("games.nations.update")
+			route.Delete("/games/{game}/nations/{nation}", gamenations.Destroy).Name("games.nations.destroy")
+
+			route.Post("/games/{game}/nations/{nation}/assignments", nationassignments.Store).Name("games.nations.assignments.store")
+			route.Patch("/games/{game}/nations/{nation}/assignments/{assignment}", nationassignments.Update).Name("games.nations.assignments.update")
 		})
 	})
 

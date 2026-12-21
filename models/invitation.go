@@ -1,9 +1,11 @@
 package models
 
 import (
+	"context"
 	"strings"
 	"time"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/model"
 )
 
@@ -62,4 +64,17 @@ type GameInvitation struct {
 
 func (g GameInvitation) IsPending(now time.Time) bool {
 	return g.Status == GameInvitationPending && now.Before(g.ExpiresAt)
+}
+
+func RespondToGameInvitation(invitation *GameInvitation) auth.Ability[User] {
+	return func(_ context.Context, user *User) error {
+		if user.IsAdmin {
+			return auth.Deny("Administrators are not allowed to play in games.")
+		}
+		if invitation.UserID != user.ID {
+			return auth.DenyAsNotFound()
+		}
+
+		return nil
+	}
 }

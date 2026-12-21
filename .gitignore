@@ -15,6 +15,7 @@
 /app
 /app.exe
 /bootstrap/ssr
+/games
 /node_modules
 /public/build
 /public/hot

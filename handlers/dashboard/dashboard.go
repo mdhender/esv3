@@ -1,6 +1,7 @@
 package dashboard
 
 import (
+	"go.laravel.com/date"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -14,6 +15,12 @@ type AdminGamesSummary struct {
 	Active    int `json:"active"`
 	Inactive  int `json:"inactive"`
 	Unmanaged int `json:"unmanaged"`
+}
+
+type PlayerGamesSummary struct {
+	Enrolled           int `json:"enrolled"`
+	Active             int `json:"active"`
+	PendingInvitations int `json:"pending_invitations"`
 }
 
 func Show(r *web.Request) *web.Response {
@@ -76,9 +83,67 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
+	var playerGamesSummary *PlayerGamesSummary
+	pendingInvitations := []models.GameInvitation{}
+	if !user.IsAdmin {
+		players, err := model.Query[models.Player]().
+			WhereEq("user_id", user.ID).
+			WhereEq("is_active", true).
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		activeEnrolled := 0
+		if len(players) > 0 {
+			gameIDs := make([]int64, 0, len(players))
+			for _, player := range players {
+				gameIDs = append(gameIDs, player.GameID)
+			}
+
+			enrolledGames, err := model.Query[models.Game]().
+				WhereIn("id", gameIDs).
+				Get(r)
+			if err != nil {
+				return web.Fail(err)
+			}
+			for _, game := range enrolledGames {
+				if game.IsActive() {
+					activeEnrolled++
+				}
+			}
+		}
+
+		now := date.Now(r)
+		rawInvitations, err := model.Query[models.GameInvitation]().
+			WhereEq("user_id", user.ID).
+			WhereEq("status", models.GameInvitationPending).
+			WhereGt("expires_at", now).
+			With("game", "inviter").
+			OrderBy("expires_at").
+			OrderBy("id").
+			Get(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+		for _, inv := range rawInvitations {
+			if inv.Game != nil && inv.Game.Stage != models.GameStageArchived {
+				pendingInvitations = append(pendingInvitations, inv)
+			}
+		}
+
+		playerGamesSummary = &PlayerGamesSummary{
+			Enrolled:           len(players),
+			Active:             activeEnrolled,
+			PendingInvitations: len(pendingInvitations),
+		}
+	}
+
 	return inertia.Render("Dashboard", inertia.Props{
-		"accounts":            accounts,
-		"managed_games_count": managedGamesCount,
-		"admin_games_summary": adminGamesSummary,
+		"accounts":             accounts,
+		"managed_games_count":  managedGamesCount,
+		"admin_games_summary":  adminGamesSummary,
+		"player_games_summary": playerGamesSummary,
+		"pending_invitations":  pendingInvitations,
 	})
 }

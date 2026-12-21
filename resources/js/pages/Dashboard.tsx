@@ -1,12 +1,29 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 
+import { GameStageBadge } from '../components/GameStageBadge';
 import { AppLayout } from '../layouts/AppLayout';
-import type { AdminGamesSummary, SharedProps, User } from '../types';
+import type { AdminGamesSummary, GameInvitation, PlayerGamesSummary, SharedProps, User } from '../types';
 
 interface DashboardProps {
     accounts: User[];
     managed_games_count: number;
     admin_games_summary: AdminGamesSummary | null;
+    player_games_summary: PlayerGamesSummary | null;
+    pending_invitations: GameInvitation[];
+}
+
+const UTC_DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeZone: 'UTC',
+});
+
+function formatUtcDate(iso: string): string {
+    const parsed = new Date(iso);
+    if (Number.isNaN(parsed.getTime())) {
+        return iso;
+    }
+
+    return UTC_DATE_FORMAT.format(parsed);
 }
 
 function RoleBadges({ user }: { user: User }) {
@@ -29,7 +46,13 @@ function RoleBadges({ user }: { user: User }) {
     );
 }
 
-export default function Dashboard({ accounts, managed_games_count, admin_games_summary }: DashboardProps) {
+export default function Dashboard({
+    accounts,
+    managed_games_count,
+    admin_games_summary,
+    player_games_summary,
+    pending_invitations,
+}: DashboardProps) {
     const { auth } = usePage<SharedProps>().props;
     const user = auth.user;
     const impersonator = auth.impersonator;
@@ -54,6 +77,92 @@ export default function Dashboard({ accounts, managed_games_count, admin_games_s
                     <RoleBadges user={user} />
                 </div>
             </section>
+
+            {!user.is_admin && player_games_summary && (
+                <section className="mt-8 rounded-2xl border border-brass/30 bg-console p-6 sm:p-8">
+                    <div className="flex flex-wrap items-center justify-between gap-6">
+                        <div>
+                            <p className="font-mono text-xs tracking-wider text-brass-bright">
+                                PLAYER // CAMPAIGN DISPATCH
+                            </p>
+                            <h2 className="mt-2 font-display text-xl font-semibold text-starlight">Your Campaigns</h2>
+                            <p className="mt-1 text-sm text-nebula">
+                                {player_games_summary.enrolled === 0 && player_games_summary.pending_invitations === 0
+                                    ? 'You are not enrolled in any games and have no pending invitations.'
+                                    : `${player_games_summary.enrolled} enrolled (${player_games_summary.active} active)${
+                                          player_games_summary.pending_invitations > 0
+                                              ? ` · ${player_games_summary.pending_invitations} pending ${
+                                                    player_games_summary.pending_invitations === 1
+                                                        ? 'invitation'
+                                                        : 'invitations'
+                                                }`
+                                              : ''
+                                      }.`}
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-3">
+                            <Link
+                                href="/games"
+                                className="rounded-lg border border-brass/50 bg-brass/15 px-4 py-2 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass"
+                            >
+                                Open My Games →
+                            </Link>
+                        </div>
+                    </div>
+
+                    {pending_invitations.length > 0 && (
+                        <div className="mt-6 border-t border-nebula/15 pt-5">
+                            <p className="font-mono text-xs tracking-wider text-telemetry">
+                                INCOMING // PENDING INVITATIONS
+                            </p>
+                            <ul className="mt-3 divide-y divide-nebula/15 overflow-hidden rounded-xl border border-nebula/15 bg-void/60">
+                                {pending_invitations.map((invitation) => (
+                                    <li
+                                        key={invitation.id}
+                                        className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
+                                    >
+                                        <div className="min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2.5">
+                                                <span className="font-medium text-starlight">
+                                                    {invitation.game?.title ?? `Game #${invitation.game_id}`}
+                                                </span>
+                                                {invitation.game && <GameStageBadge stage={invitation.game.stage} />}
+                                            </div>
+                                            <p className="mt-1 font-mono text-xs text-nebula">
+                                                Invited by{' '}
+                                                {invitation.inviter?.name ?? `User #${invitation.invited_by}`} · Expires{' '}
+                                                {formatUtcDate(invitation.expires_at)}
+                                            </p>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <Link
+                                                href={`/game-invitations/${invitation.id}`}
+                                                method="patch"
+                                                data={{ status: 'accepted' }}
+                                                as="button"
+                                                className="cursor-pointer rounded-md border border-brass bg-brass px-3.5 py-1.5 font-display text-xs font-semibold text-void transition-colors hover:bg-brass-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass-bright"
+                                            >
+                                                Accept
+                                            </Link>
+                                            <Link
+                                                href={`/game-invitations/${invitation.id}`}
+                                                method="patch"
+                                                data={{ status: 'declined' }}
+                                                as="button"
+                                                className="cursor-pointer rounded-md border border-alert/40 bg-alert/10 px-3 py-1.5 font-mono text-xs font-medium text-alert transition-colors hover:border-alert hover:bg-alert/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-alert"
+                                            >
+                                                Decline
+                                            </Link>
+                                        </div>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    )}
+                </section>
+            )}
 
             {user.is_gamemaster && !user.is_admin && (
                 <section className="mt-8 rounded-2xl border border-telemetry/30 bg-console p-6 sm:p-8">

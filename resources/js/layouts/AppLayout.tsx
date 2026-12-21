@@ -24,6 +24,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     const isDashboard = page.url === '/dashboard' || page.url.startsWith('/dashboard?');
     const isAdminGames = page.url.startsWith('/admin/games');
     const isGamemasterGames = page.url.startsWith('/gamemaster/games');
+    const isPlayerGames = page.url === '/games' || page.url.startsWith('/games?') || page.url.startsWith('/games/');
 
     return (
         <div className="starfield-grid flex min-h-screen flex-col bg-void font-sans text-starlight">
@@ -99,7 +100,20 @@ export function AppLayout({ children }: { children: ReactNode }) {
                                                 : 'text-nebula hover:bg-console hover:text-starlight'
                                         }`}
                                     >
-                                        Games
+                                        Manage Games
+                                    </Link>
+                                )}
+
+                                {!user.is_admin && (
+                                    <Link
+                                        href="/games"
+                                        className={`rounded-md px-3 py-1.5 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
+                                            isPlayerGames
+                                                ? 'bg-console-raised text-brass-bright'
+                                                : 'text-nebula hover:bg-console hover:text-starlight'
+                                        }`}
+                                    >
+                                        {user.is_gamemaster ? 'My Games' : 'Games'}
                                     </Link>
                                 )}
                             </nav>

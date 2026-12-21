@@ -14,15 +14,17 @@ import (
 )
 
 var (
-	ErrInvalidStageTransition   = errors.New("game cannot advance to the requested stage")
+	ErrInvalidStageTransition = errors.New("game cannot advance to the requested stage")
 	ErrNotAGamemaster         = errors.New("selected user does not have the gamemaster role")
 	ErrGamemasterAlreadyAdded = errors.New("user is already an active gamemaster for this game")
 	ErrLastActiveGamemaster   = errors.New("a game must retain at least one active gamemaster")
 	ErrGameArchived           = errors.New("invitations cannot be sent for an archived game")
-	ErrAdminCannotPlay          = errors.New("administrators are not allowed to play in games")
-	ErrAlreadyPlayer            = errors.New("user is already an active player in this game")
-	ErrPendingInvitation        = errors.New("user already has a pending invitation to this game")
-	ErrInvitationNotPending     = errors.New("only pending invitations may be revoked")
+	ErrAdminCannotPlay        = errors.New("administrators are not allowed to play in games")
+	ErrAlreadyPlayer          = errors.New("user is already an active player in this game")
+	ErrPendingInvitation      = errors.New("user already has a pending invitation to this game")
+	ErrInvitationNotPending   = errors.New("only pending invitations may be revoked")
+	ErrInvitationClosed       = errors.New("this invitation is no longer pending")
+	ErrInvitationExpired      = errors.New("this invitation has expired")
 )
 
 func CreateGame(ctx context.Context, creator *models.User, title string, description *string) (models.Game, error) {
@@ -198,6 +200,89 @@ func RevokeGameInvitation(ctx context.Context, invitation *models.GameInvitation
 		"responded_at": &now,
 	}); err != nil {
 		return fmt.Errorf("revoke game invitation: %w", err)
+	}
+
+	return nil
+}
+
+func AcceptGameInvitation(ctx context.Context, invitation *models.GameInvitation) (models.Player, error) {
+	if invitation.Status != models.GameInvitationPending {
+		return models.Player{}, ErrInvitationClosed
+	}
+
+	now := date.Now(ctx)
+	if !now.Before(invitation.ExpiresAt) {
+		return models.Player{}, ErrInvitationExpired
+	}
+
+	game, err := model.Find[models.Game](ctx, invitation.GameID)
+	if err != nil {
+		return models.Player{}, fmt.Errorf("load invited game: %w", err)
+	}
+	if game.Stage == models.GameStageArchived {
+		return models.Player{}, ErrGameArchived
+	}
+
+	var player models.Player
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		existing, err := model.Query[models.Player]().
+			WhereEq("game_id", invitation.GameID).
+			WhereEq("user_id", invitation.UserID).
+			First(ctx)
+		if err == nil {
+			if !existing.IsActive {
+				if err := model.Update(ctx, &existing, db.Values{"is_active": true}); err != nil {
+					return fmt.Errorf("reactivate player: %w", err)
+				}
+			}
+			player = existing
+		} else {
+			var notFound *db.NotFoundError
+			if !errors.As(err, &notFound) {
+				return fmt.Errorf("check existing player: %w", err)
+			}
+
+			player = models.Player{
+				GameID:   invitation.GameID,
+				UserID:   invitation.UserID,
+				IsActive: true,
+			}
+			if err := model.Create(ctx, &player); err != nil {
+				return fmt.Errorf("create player: %w", err)
+			}
+		}
+
+		if err := model.Update(ctx, invitation, db.Values{
+			"status":       models.GameInvitationAccepted,
+			"responded_at": &now,
+		}); err != nil {
+			return fmt.Errorf("accept game invitation: %w", err)
+		}
+
+		return nil
+	})
+	if err != nil {
+		return models.Player{}, err
+	}
+
+	return player, nil
+}
+
+func DeclineGameInvitation(ctx context.Context, invitation *models.GameInvitation) error {
+	if invitation.Status != models.GameInvitationPending {
+		return ErrInvitationClosed
+	}
+
+	now := date.Now(ctx)
+	if !now.Before(invitation.ExpiresAt) {
+		return ErrInvitationExpired
+	}
+
+	if err := model.Update(ctx, invitation, db.Values{
+		"status":       models.GameInvitationDeclined,
+		"responded_at": &now,
+	}); err != nil {
+		return fmt.Errorf("decline game invitation: %w", err)
 	}
 
 	return nil
