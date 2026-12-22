@@ -1,0 +1,19 @@
+[Unit]
+Description=Epimethean Skies
+After=network.target
+
+[Service]
+User=esv3
+Group=esv3
+WorkingDirectory=/opt/esv3
+ExecStart=/opt/esv3/app
+Restart=always
+RestartSec=2
+# Longer than the server's own 20 second graceful shutdown.
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
