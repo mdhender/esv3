@@ -302,7 +302,16 @@ func TestNationTemplateAssignmentFreezingAndAssetMaterialization(t *testing.T) {
 		}).
 		AssertRedirect(fmt.Sprintf("/gamemaster/games/%d/nations", game.ID))
 
-	// Advance accepting_players -> running: freezes templates and creates Turn 0 entities/assets.
+	// Materialize Turn 0 nation assets, then prepare Turn 0 default survey orders.
+	client.ActingAs(&gm).
+		Post(fmt.Sprintf("/gamemaster/games/%d/assets", game.ID), nil).
+		AssertRedirect(fmt.Sprintf("/gamemaster/games/%d/assets", game.ID))
+
+	client.ActingAs(&gm).
+		Post(fmt.Sprintf("/gamemaster/games/%d/turns", game.ID), nil).
+		AssertRedirect(fmt.Sprintf("/gamemaster/games/%d", game.ID))
+
+	// Advance accepting_players -> running: freezes templates and executes Turn 0.
 	client.ActingAs(&gm).
 		Post(fmt.Sprintf("/gamemaster/games/%d/stage", game.ID), url.Values{
 			"stage": {string(models.GameStageRunning)},
@@ -347,8 +356,14 @@ func TestNationTemplateAssignmentFreezingAndAssetMaterialization(t *testing.T) {
 	if len(shipState.Entity.Populations) != 4 {
 		t.Fatalf("expected 4 population rows on ship, got %d", len(shipState.Entity.Populations))
 	}
-	if len(shipState.Entity.Inventories) != 13 {
-		t.Fatalf("expected 13 inventory rows on ship, got %d", len(shipState.Entity.Inventories))
+	turn0Inventories := 0
+	for _, inv := range shipState.Entity.Inventories {
+		if inv.StartTurn == 0 {
+			turn0Inventories++
+		}
+	}
+	if turn0Inventories != 13 {
+		t.Fatalf("expected 13 Turn 0 inventory rows on ship, got %d", turn0Inventories)
 	}
 	if len(shipState.Entity.FarmingGroups) != 1 || len(shipState.Entity.FarmingGroups[0].Units) != 1 {
 		t.Fatalf("expected 1 farming group with 1 unit row, got %+v", shipState.Entity.FarmingGroups)

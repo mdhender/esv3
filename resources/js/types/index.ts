@@ -118,6 +118,97 @@ export interface Turn {
 
 export type OrderSetStatus = 'draft' | 'submitted';
 
+export type OrderKind = 'sensor_survey_planet' | 'naming' | 'broadcast';
+export type OrderStatus = 'pending' | 'succeeded' | 'failed';
+
+export interface EntityPopulationSummary {
+    pop_type: string;
+    quantity: number;
+}
+
+export interface EntityInventorySummary {
+    code: string;
+    name: string;
+    tech_level: number;
+    assembled_quantity: number;
+    stored_internal_quantity: number;
+    stored_external_quantity: number;
+}
+
+export interface MaterializedEntitySummary {
+    id: number;
+    name: string;
+    kind: string;
+    tech_level: number;
+    ring: number;
+    is_active: boolean;
+    survey_capable: boolean;
+    farming_groups_count: number;
+    populations: EntityPopulationSummary[];
+    inventories: EntityInventorySummary[];
+}
+
+export interface NationAssetsRow {
+    nation: Nation;
+    is_materialized: boolean;
+    has_survey_capable_entity: boolean;
+    entities: MaterializedEntitySummary[];
+}
+
+export interface Entity {
+    id: number;
+    game_id: number;
+    kind: string;
+    number: number;
+    tech_level: number;
+    name: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface SensorSurveyResultDeposit {
+    id: number;
+    sensor_survey_result_id: number;
+    deposit_id: number | null;
+    ore_type: OreType;
+    ore_quantity: number;
+    quality: number;
+    available_hundredths: number;
+}
+
+export interface SensorSurveyResult {
+    id: number;
+    sensor_survey_order_id: number;
+    planet_id: number;
+    habitability: number;
+    deposit_count: number;
+    deposits?: SensorSurveyResultDeposit[];
+}
+
+export interface SensorSurveyOrder {
+    id: number;
+    order_id: number;
+    planet_id: number;
+    sensor_tech_level: number | null;
+    transport_tech_level: number | null;
+    sensor_fuel_allocated: number;
+    transport_fuel_allocated: number;
+    planet?: Planet | null;
+    result?: SensorSurveyResult | null;
+}
+
+export interface Order {
+    id: number;
+    order_set_id: number;
+    entity_id: number | null;
+    kind: OrderKind;
+    sequence: number;
+    status: OrderStatus;
+    failure_reason: string | null;
+    entity?: Entity | null;
+    sensor_survey_order?: SensorSurveyOrder | null;
+}
+
 export interface OrderSet {
     id: number;
     turn_id: number;
@@ -128,6 +219,8 @@ export interface OrderSet {
     created_at: string;
     updated_at: string;
     nation?: Nation | null;
+    player?: Player | null;
+    orders?: Order[];
 }
 
 export interface Stellium {

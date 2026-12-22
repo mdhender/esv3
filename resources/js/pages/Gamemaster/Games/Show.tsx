@@ -15,6 +15,8 @@ import type {
     NationAssetTemplate,
     Player,
     SharedProps,
+    Turn,
+    TurnStatus,
     User,
 } from '../../../types';
 
@@ -24,13 +26,34 @@ interface ShowProps {
     templates: NationAssetTemplate[];
     species_missing_template_count: number;
     nations_missing_template_count: number;
+    nations_materialized_count: number;
     gamemasters: GameGamemaster[];
     active_gamemasters_count: number;
     available_gamemasters: User[];
     players: Player[];
     invitations: GameInvitation[];
+    pending_invitations_count: number;
     invitable_users: User[];
+    turns: Turn[];
+    turn_0: Turn | null;
+    turn_0_order_sets_count: number;
+    turn_0_survey_orders_count: number;
     now: string;
+}
+
+function turnStatusMeta(status: TurnStatus): { label: string; className: string } {
+    switch (status) {
+        case 'open':
+            return { label: 'Open', className: 'border-emerald-400/40 bg-emerald-400/15 text-emerald-300' };
+        case 'locked':
+            return { label: 'Locked', className: 'border-brass/40 bg-brass/15 text-brass-bright' };
+        case 'running':
+            return { label: 'Running', className: 'border-telemetry/40 bg-telemetry/15 text-telemetry' };
+        case 'review':
+            return { label: 'Review', className: 'border-brass/60 bg-brass/20 text-brass-bright' };
+        case 'released':
+            return { label: 'Released', className: 'border-nebula/35 bg-nebula/10 text-nebula' };
+    }
 }
 
 const UTC_DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
@@ -73,18 +96,43 @@ export default function Show({
     templates,
     species_missing_template_count,
     nations_missing_template_count,
+    nations_materialized_count,
     gamemasters,
     active_gamemasters_count,
     available_gamemasters,
     players,
     invitations,
+    pending_invitations_count,
     invitable_users,
+    turns,
+    turn_0,
+    turn_0_order_sets_count,
+    turn_0_survey_orders_count,
     now,
 }: ShowProps) {
     const page = usePage<SharedProps>();
     const currentUser = page.props.auth.user;
     const currentStageIndex = GAME_STAGES.indexOf(game.stage);
     const canEditTemplates = game.stage === 'setup' || game.stage === 'accepting_players';
+    const nationsCount = game.nations_count ?? 0;
+    const invitationsCleared = pending_invitations_count === 0;
+    const assetsMaterialized = nationsCount > 0 && nations_materialized_count >= nationsCount;
+    const canMaterializeAssets =
+        game.stage === 'accepting_players' &&
+        invitationsCleared &&
+        nationsCount > 0 &&
+        nations_missing_template_count === 0 &&
+        !assetsMaterialized;
+    const turn0Prepared = turn_0 !== null && nationsCount > 0 && turn_0_order_sets_count >= nationsCount;
+    const canPrepareTurn0 =
+        game.stage === 'accepting_players' &&
+        invitationsCleared &&
+        assetsMaterialized &&
+        turn_0 === null &&
+        nationsCount > 0 &&
+        nations_missing_template_count === 0;
+    const canAdvanceFromAccepting =
+        invitationsCleared && assetsMaterialized && turn0Prepared && nations_missing_template_count === 0;
 
     const telemetryStats = [
         { label: 'Stellia', value: game.stellia_count ?? 0 },
@@ -152,6 +200,12 @@ export default function Show({
                             className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry"
                         >
                             Species & Nations →
+                        </Link>
+                        <Link
+                            href={`/gamemaster/games/${game.id}/assets`}
+                            className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry"
+                        >
+                            Nation Assets →
                         </Link>
                         <Link
                             href={`/gamemaster/games/${game.id}/edit`}
@@ -313,6 +367,156 @@ export default function Show({
                     })}
                 </ol>
 
+                {game.stage === 'accepting_players' && (
+                    <div className="mt-6 space-y-3 rounded-xl border border-nebula/20 bg-void/60 p-4 sm:p-5">
+                        <p className="font-mono text-xs tracking-wider text-brass-bright uppercase">
+                            Pre-Flight Checklist Before Starting
+                        </p>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-nebula/15 bg-console/70 px-4 py-3">
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <span
+                                        className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${
+                                            invitationsCleared
+                                                ? 'border-emerald-400/40 bg-emerald-400/15 text-emerald-300'
+                                                : 'border-brass/40 bg-brass/15 text-brass-bright'
+                                        }`}
+                                    >
+                                        {invitationsCleared ? 'Done' : `${pending_invitations_count} Pending`}
+                                    </span>
+                                    <span className="text-sm font-medium text-starlight">
+                                        1. Revoke outstanding invitations
+                                    </span>
+                                </div>
+                                <p className="mt-1 text-xs text-nebula">
+                                    {invitationsCleared
+                                        ? 'All outstanding invitations are closed.'
+                                        : 'Close all pending invitations to lock the player roster before preparing Turn 0.'}
+                                </p>
+                            </div>
+
+                            {!invitationsCleared && (
+                                <Link
+                                    href={`/gamemaster/games/${game.id}/invitations/pending`}
+                                    method="delete"
+                                    as="button"
+                                    className="cursor-pointer rounded-lg border border-alert/50 bg-alert/15 px-3.5 py-2 font-mono text-xs font-medium text-alert transition-colors hover:border-alert hover:bg-alert/25"
+                                >
+                                    Revoke All Pending ({pending_invitations_count})
+                                </Link>
+                            )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-nebula/15 bg-console/70 px-4 py-3">
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <span
+                                        className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${
+                                            assetsMaterialized
+                                                ? 'border-emerald-400/40 bg-emerald-400/15 text-emerald-300'
+                                                : 'border-nebula/35 bg-nebula/10 text-nebula'
+                                        }`}
+                                    >
+                                        {assetsMaterialized
+                                            ? `Verified (${nations_materialized_count}/${nationsCount})`
+                                            : `${nations_materialized_count}/${nationsCount} Materialized`}
+                                    </span>
+                                    <span className="text-sm font-medium text-starlight">
+                                        2. Materialize & verify nation assets
+                                    </span>
+                                </div>
+                                <p className="mt-1 text-xs text-nebula">
+                                    {assetsMaterialized
+                                        ? `All ${nationsCount} nations have Turn 0 entities materialized. Inspect assets to verify templates and survey readiness.`
+                                        : 'Materializes starting ships, colonies, population, and inventory for every nation from its assigned template.'}
+                                </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                {!assetsMaterialized && (
+                                    <Form action={`/gamemaster/games/${game.id}/assets`} method="post">
+                                        {({ errors, processing }) => (
+                                            <div className="flex flex-col items-end gap-1.5">
+                                                <button
+                                                    type="submit"
+                                                    disabled={processing || !canMaterializeAssets}
+                                                    className="cursor-pointer rounded-lg border border-brass/60 bg-brass/15 px-3.5 py-2 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/25 disabled:cursor-not-allowed disabled:opacity-50"
+                                                >
+                                                    {processing ? 'Materializing...' : 'Materialize Assets'}
+                                                </button>
+                                                {errors.assets && (
+                                                    <p role="alert" className="text-xs text-alert">
+                                                        {errors.assets}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
+                                    </Form>
+                                )}
+                                <Link
+                                    href={`/gamemaster/games/${game.id}/assets`}
+                                    className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-3.5 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25"
+                                >
+                                    {assetsMaterialized ? 'Verify Assets →' : 'Manage Assets →'}
+                                </Link>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-nebula/15 bg-console/70 px-4 py-3">
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <span
+                                        className={`rounded-full border px-2 py-0.5 font-mono text-[10px] uppercase ${
+                                            turn0Prepared
+                                                ? 'border-emerald-400/40 bg-emerald-400/15 text-emerald-300'
+                                                : 'border-nebula/35 bg-nebula/10 text-nebula'
+                                        }`}
+                                    >
+                                        {turn0Prepared ? 'Prepared' : 'Pending'}
+                                    </span>
+                                    <span className="text-sm font-medium text-starlight">
+                                        3. Prepare Turn 0 default survey orders
+                                    </span>
+                                </div>
+                                <p className="mt-1 text-xs text-nebula">
+                                    {turn0Prepared && turn_0
+                                        ? `Prepared ${turn_0_order_sets_count} nation order sets (${turn_0_survey_orders_count} survey orders).`
+                                        : 'Creates Turn 0 and each nation’s default home-planet survey order from its materialized assets.'}
+                                </p>
+                            </div>
+
+                            {turn_0 ? (
+                                <Link
+                                    href={`/gamemaster/games/${game.id}/turns/${turn_0.id}`}
+                                    className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-3.5 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25"
+                                >
+                                    Inspect Turn 0 →
+                                </Link>
+                            ) : (
+                                <Form action={`/gamemaster/games/${game.id}/turns`} method="post">
+                                    {({ errors, processing }) => (
+                                        <div className="flex flex-col items-end gap-1.5">
+                                            <button
+                                                type="submit"
+                                                disabled={processing || !canPrepareTurn0}
+                                                className="cursor-pointer rounded-lg border border-telemetry/60 bg-telemetry/15 px-3.5 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                {processing ? 'Preparing...' : 'Prepare Turn 0'}
+                                            </button>
+                                            {errors.turn0 && (
+                                                <p role="alert" className="text-xs text-alert">
+                                                    {errors.turn0}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
+                                </Form>
+                            )}
+                        </div>
+                    </div>
+                )}
+
                 {next_stage && (
                     <Form
                         action={`/gamemaster/games/${game.id}/stage`}
@@ -336,7 +540,7 @@ export default function Show({
 
                                 <button
                                     type="submit"
-                                    disabled={processing}
+                                    disabled={processing || (next_stage === 'running' && !canAdvanceFromAccepting)}
                                     className="cursor-pointer rounded-lg border border-brass bg-brass px-4 py-2 font-display text-sm font-semibold text-void transition-colors hover:bg-brass-bright focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass-bright disabled:cursor-not-allowed disabled:opacity-60"
                                 >
                                     {processing ? 'Advancing...' : `Advance to ${GAME_STAGE_LABELS[next_stage]}`}
@@ -346,6 +550,52 @@ export default function Show({
                     </Form>
                 )}
             </section>
+
+            {turns.length > 0 && (
+                <section className="mt-8 rounded-2xl border border-telemetry/25 bg-console p-6 sm:p-8">
+                    <p className="font-mono text-xs tracking-wider text-telemetry">CHRONOLOGY // TURNS</p>
+                    <h2 className="mt-2 font-display text-xl font-semibold text-starlight">Campaign Turns</h2>
+                    <p className="mt-1 text-sm text-nebula">
+                        Inspect order sets, review executed turn results, and release turns to players.
+                    </p>
+
+                    <ul className="mt-5 divide-y divide-nebula/15 overflow-hidden rounded-xl border border-nebula/15 bg-void/60">
+                        {turns.map((turn) => {
+                            const statusMeta = turnStatusMeta(turn.status);
+
+                            return (
+                                <li
+                                    key={turn.id}
+                                    className="flex flex-wrap items-center justify-between gap-4 px-5 py-4"
+                                >
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <span className="font-display text-base font-semibold text-starlight">
+                                            Turn {turn.number}
+                                        </span>
+                                        <span
+                                            className={`rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium ${statusMeta.className}`}
+                                        >
+                                            {statusMeta.label}
+                                        </span>
+                                        {turn.released_at && (
+                                            <span className="font-mono text-xs text-nebula">
+                                                Released {formatUtcDate(turn.released_at)}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <Link
+                                        href={`/gamemaster/games/${game.id}/turns/${turn.id}`}
+                                        className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-3.5 py-1.5 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25"
+                                    >
+                                        {turn.status === 'review' ? 'Review & Release →' : 'Inspect Turn →'}
+                                    </Link>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </section>
+            )}
 
             <div className="mt-8 grid gap-8 lg:grid-cols-2">
                 <section className="rounded-2xl border border-nebula/20 bg-console p-6 sm:p-7">
@@ -544,11 +794,24 @@ export default function Show({
                             Invite registered accounts to participate in this campaign or revoke pending invitations.
                         </p>
                     </div>
+
+                    {pending_invitations_count > 0 && (
+                        <Link
+                            href={`/gamemaster/games/${game.id}/invitations/pending`}
+                            method="delete"
+                            as="button"
+                            className="cursor-pointer rounded-lg border border-alert/50 bg-alert/15 px-3.5 py-2 font-mono text-xs font-medium text-alert transition-colors hover:border-alert hover:bg-alert/25"
+                        >
+                            Revoke All Pending ({pending_invitations_count})
+                        </Link>
+                    )}
                 </div>
 
-                {game.stage === 'archived' ? (
+                {game.stage === 'archived' || game.stage === 'running' ? (
                     <p className="mt-5 rounded-xl border border-nebula/15 bg-void/60 px-4 py-3 text-sm text-nebula">
-                        This game is archived and no longer accepts new invitations.
+                        {game.stage === 'archived'
+                            ? 'This game is archived and no longer accepts new invitations.'
+                            : 'This game is running and enrollment is closed.'}
                     </p>
                 ) : invitable_users.length > 0 ? (
                     <Form

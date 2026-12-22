@@ -16,21 +16,22 @@ import (
 const MaxPlayersPerSpecies = 25
 
 var (
-	ErrInvalidStageTransition = errors.New("game cannot advance to the requested stage")
-	ErrSpeciesMissingTemplate = errors.New("every species must have a nation asset template assigned before accepting players")
-	ErrNationMissingTemplate  = errors.New("every nation must have a nation asset template assigned before starting the game")
-	ErrSpeciesNotFound        = errors.New("selected species does not exist in this game")
-	ErrSpeciesFull            = errors.New("selected species already has the maximum number of players")
-	ErrNotAGamemaster         = errors.New("selected user does not have the gamemaster role")
-	ErrGamemasterAlreadyAdded = errors.New("user is already an active gamemaster for this game")
-	ErrLastActiveGamemaster   = errors.New("a game must retain at least one active gamemaster")
-	ErrGameArchived           = errors.New("invitations cannot be sent for an archived game")
-	ErrAdminCannotPlay        = errors.New("administrators are not allowed to play in games")
-	ErrAlreadyPlayer          = errors.New("user is already an active player in this game")
-	ErrPendingInvitation      = errors.New("user already has a pending invitation to this game")
-	ErrInvitationNotPending   = errors.New("only pending invitations may be revoked")
-	ErrInvitationClosed       = errors.New("this invitation is no longer pending")
-	ErrInvitationExpired      = errors.New("this invitation has expired")
+	ErrInvalidStageTransition      = errors.New("game cannot advance to the requested stage")
+	ErrSpeciesMissingTemplate      = errors.New("every species must have a nation asset template assigned before accepting players")
+	ErrNationMissingTemplate       = errors.New("every nation must have a nation asset template assigned before starting the game")
+	ErrSpeciesNotFound             = errors.New("selected species does not exist in this game")
+	ErrSpeciesFull                 = errors.New("selected species already has the maximum number of players")
+	ErrNotAGamemaster              = errors.New("selected user does not have the gamemaster role")
+	ErrGamemasterAlreadyAdded      = errors.New("user is already an active gamemaster for this game")
+	ErrLastActiveGamemaster        = errors.New("a game must retain at least one active gamemaster")
+	ErrGameArchived                = errors.New("invitations cannot be sent for an archived game")
+	ErrGameNotAcceptingInvitations = errors.New("invitations are closed once the game is running")
+	ErrAdminCannotPlay             = errors.New("administrators are not allowed to play in games")
+	ErrAlreadyPlayer               = errors.New("user is already an active player in this game")
+	ErrPendingInvitation           = errors.New("user already has a pending invitation to this game")
+	ErrInvitationNotPending        = errors.New("only pending invitations may be revoked")
+	ErrInvitationClosed            = errors.New("this invitation is no longer pending")
+	ErrInvitationExpired           = errors.New("this invitation has expired")
 )
 
 func CreateGame(ctx context.Context, creator *models.User, title string, description *string) (models.Game, error) {
@@ -115,6 +116,14 @@ func AdvanceGameStage(ctx context.Context, game *models.Game, next models.GameSt
 	}
 
 	if next == models.GameStageRunning {
+		pendingCount, err := CountPendingGameInvitations(ctx, game.ID)
+		if err != nil {
+			return err
+		}
+		if pendingCount > 0 {
+			return ErrPendingInvitationsExist
+		}
+
 		nations, err := model.Query[models.Nation]().
 			WhereEq("game_id", game.ID).
 			OrderBy("number").
@@ -123,57 +132,41 @@ func AdvanceGameStage(ctx context.Context, game *models.Game, next models.GameSt
 		if err != nil {
 			return fmt.Errorf("load game nations: %w", err)
 		}
+		if len(nations) == 0 {
+			return ErrNoNations
+		}
 
-		templateIDSet := make(map[int64]struct{}, len(nations))
 		for _, n := range nations {
 			if n.NationAssetTemplateID == nil {
 				return ErrNationMissingTemplate
 			}
-			templateIDSet[*n.NationAssetTemplateID] = struct{}{}
+		}
+
+		turn0, err := model.Query[models.Turn]().
+			WhereEq("game_id", game.ID).
+			WhereEq("number", 0).
+			First(ctx)
+		if err != nil {
+			var notFound *db.NotFoundError
+			if errors.As(err, &notFound) {
+				return ErrTurn0NotPrepared
+			}
+			return fmt.Errorf("load turn 0: %w", err)
+		}
+
+		orderSetCount, err := model.Query[models.OrderSet]().
+			WhereEq("turn_id", turn0.ID).
+			Count(ctx)
+		if err != nil {
+			return fmt.Errorf("count turn 0 order sets: %w", err)
+		}
+		if orderSetCount < len(nations) {
+			return ErrTurn0NotPrepared
 		}
 
 		return db.Transaction(ctx, func(ctx context.Context) error {
-			itemTypes, err := EnsureGameItemTypes(ctx, game.ID)
-			if err != nil {
+			if err := executeTurnOrdersInTx(ctx, game, &turn0); err != nil {
 				return err
-			}
-
-			templatesByID := make(map[int64]models.NationAssetTemplate, len(templateIDSet))
-			if len(templateIDSet) > 0 {
-				ids := make([]int64, 0, len(templateIDSet))
-				for id := range templateIDSet {
-					ids = append(ids, id)
-				}
-				templates, err := model.Query[models.NationAssetTemplate]().
-					WhereIn("id", ids).
-					Get(ctx)
-				if err != nil {
-					return fmt.Errorf("load nation asset templates: %w", err)
-				}
-				for _, t := range templates {
-					templatesByID[t.ID] = t
-				}
-			}
-
-			for i := range nations {
-				nation := nations[i]
-				hasEntities, err := model.Query[models.EntityState]().
-					WhereEq("nation_id", nation.ID).
-					Exists(ctx)
-				if err != nil {
-					return fmt.Errorf("check existing nation entities: %w", err)
-				}
-				if hasEntities {
-					continue
-				}
-
-				tmpl, ok := templatesByID[*nation.NationAssetTemplateID]
-				if !ok {
-					return ErrTemplateNotFound
-				}
-				if err := MaterializeNationAssets(ctx, game, &nation, &tmpl, itemTypes); err != nil {
-					return err
-				}
 			}
 
 			values := db.Values{
@@ -265,6 +258,9 @@ func InvitePlayerToGame(
 	if game.Stage == models.GameStageArchived {
 		return models.GameInvitation{}, ErrGameArchived
 	}
+	if game.Stage == models.GameStageRunning {
+		return models.GameInvitation{}, ErrGameNotAcceptingInvitations
+	}
 	if target.IsAdmin {
 		return models.GameInvitation{}, ErrAdminCannotPlay
 	}
@@ -310,6 +306,51 @@ func InvitePlayerToGame(
 	return invitation, nil
 }
 
+func CountPendingGameInvitations(ctx context.Context, gameID int64) (int, error) {
+	now := date.Now(ctx)
+	count, err := model.Query[models.GameInvitation]().
+		WhereEq("game_id", gameID).
+		WhereEq("status", models.GameInvitationPending).
+		WhereGt("expires_at", now).
+		Count(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("count pending game invitations: %w", err)
+	}
+
+	return count, nil
+}
+
+func RevokePendingGameInvitations(ctx context.Context, game *models.Game) (int64, error) {
+	pending, err := model.Query[models.GameInvitation]().
+		WhereEq("game_id", game.ID).
+		WhereEq("status", models.GameInvitationPending).
+		Get(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("load pending game invitations: %w", err)
+	}
+	if len(pending) == 0 {
+		return 0, nil
+	}
+
+	now := date.Now(ctx)
+	err = db.Transaction(ctx, func(ctx context.Context) error {
+		for i := range pending {
+			if err := model.Update(ctx, &pending[i], db.Values{
+				"status":       models.GameInvitationRevoked,
+				"responded_at": &now,
+			}); err != nil {
+				return fmt.Errorf("revoke game invitation %d: %w", pending[i].ID, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+
+	return int64(len(pending)), nil
+}
+
 func RevokeGameInvitation(ctx context.Context, invitation *models.GameInvitation) error {
 	if invitation.Status != models.GameInvitationPending {
 		return ErrInvitationNotPending
@@ -347,6 +388,9 @@ func AcceptGameInvitation(
 	}
 	if game.Stage == models.GameStageArchived {
 		return models.Player{}, models.Nation{}, ErrGameArchived
+	}
+	if game.Stage == models.GameStageRunning {
+		return models.Player{}, models.Nation{}, ErrGameNotAcceptingInvitations
 	}
 
 	var player models.Player

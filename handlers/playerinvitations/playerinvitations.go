@@ -61,6 +61,8 @@ func Update(r *web.Request) *web.Response {
 				return web.Invalid("invitation", "This invitation has expired.")
 			case errors.Is(err, actions.ErrGameArchived):
 				return web.Invalid("invitation", "This game has been archived and is no longer accepting players.")
+			case errors.Is(err, actions.ErrGameNotAcceptingInvitations):
+				return web.Invalid("invitation", "This game has already started and is no longer accepting players.")
 			case errors.Is(err, actions.ErrSpeciesNotFound):
 				return web.Invalid("species_number", "Selected species does not exist in this game.")
 			case errors.Is(err, actions.ErrSpeciesFull):

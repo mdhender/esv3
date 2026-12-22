@@ -192,8 +192,55 @@ func TestGamemasterCanAdvanceStagesInOrderOnly(t *testing.T) {
 		AssertRedirectBackWithErrors("stage")
 
 	// Valid sequential transitions.
+	client.ActingAs(&gm).
+		Post(fmt.Sprintf("/gamemaster/games/%d/stage", game.ID), url.Values{"stage": {string(models.GameStageAcceptingPlayers)}}).
+		AssertRedirectToRoute("gamemaster.games.show", &game)
+
+	client.Refresh(&game)
+	if game.Stage != models.GameStageAcceptingPlayers {
+		t.Fatalf("stage = %q, want %q", game.Stage, models.GameStageAcceptingPlayers)
+	}
+
+	// Prepare a species, template, nation, and Turn 0 before advancing to running.
+	_, _, planet := createStarSystem(t, client, &game, 0, 0, 0)
+	tmpl := models.NationAssetTemplate{
+		Name:    "Stage Test Template",
+		Payload: colonyAndShipTemplateJSON,
+	}
+	if err := model.Create(client.Context(), &tmpl); err != nil {
+		t.Fatalf("create template: %v", err)
+	}
+	sp := models.Species{
+		GameID:                game.ID,
+		Number:                1,
+		Name:                  "Stage Species",
+		HomePlanetID:          planet.ID,
+		NationAssetTemplateID: &tmpl.ID,
+	}
+	if err := model.Create(client.Context(), &sp); err != nil {
+		t.Fatalf("create species: %v", err)
+	}
+	nation := models.Nation{
+		GameID:                game.ID,
+		SpeciesID:             sp.ID,
+		Number:                1,
+		Name:                  "Stage Nation",
+		HomePlanetID:          planet.ID,
+		NationAssetTemplateID: &tmpl.ID,
+	}
+	if err := model.Create(client.Context(), &nation); err != nil {
+		t.Fatalf("create nation: %v", err)
+	}
+
+	client.ActingAs(&gm).
+		Post(fmt.Sprintf("/gamemaster/games/%d/assets", game.ID), nil).
+		AssertRedirectToRoute("gamemaster.games.assets.index", &game)
+
+	client.ActingAs(&gm).
+		Post(fmt.Sprintf("/gamemaster/games/%d/turns", game.ID), nil).
+		AssertRedirectToRoute("gamemaster.games.show", &game)
+
 	for _, next := range []models.GameStage{
-		models.GameStageAcceptingPlayers,
 		models.GameStageRunning,
 		models.GameStageArchived,
 	} {

@@ -53,6 +53,12 @@ func Store(r *web.Request) *web.Response {
 			return web.Invalid("stage", "Assign a default nation asset template (or a per-species template override) for every species before opening the game to players.")
 		case errors.Is(err, actions.ErrNationMissingTemplate):
 			return web.Invalid("stage", "Every nation must have an assigned nation asset template before starting the game.")
+		case errors.Is(err, actions.ErrPendingInvitationsExist):
+			return web.Invalid("stage", "Revoke all pending invitations before starting the game.")
+		case errors.Is(err, actions.ErrNoNations):
+			return web.Invalid("stage", "At least one nation must join the game before starting.")
+		case errors.Is(err, actions.ErrTurn0NotPrepared):
+			return web.Invalid("stage", "Prepare Turn 0 default survey orders before starting the game.")
 		default:
 			return web.Fail(err)
 		}

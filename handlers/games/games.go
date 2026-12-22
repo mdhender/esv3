@@ -186,6 +186,11 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
+	_, nationsMaterializedCount, err := actions.CountMaterializedNations(r, game.ID)
+	if err != nil {
+		return web.Fail(err)
+	}
+
 	gamemasters, err := model.Query[models.GameGamemaster]().
 		WhereEq("game_id", game.ID).
 		With("user").
@@ -235,6 +240,7 @@ func Show(r *web.Request) *web.Response {
 	}
 
 	now := date.Now(r)
+	pendingInvitationsCount := 0
 	excludedPlayerIDs := make([]int64, 0, len(players)+len(invitations))
 	for _, player := range players {
 		if player.IsActive {
@@ -243,7 +249,46 @@ func Show(r *web.Request) *web.Response {
 	}
 	for _, inv := range invitations {
 		if inv.IsPending(now) {
+			pendingInvitationsCount++
 			excludedPlayerIDs = append(excludedPlayerIDs, inv.UserID)
+		}
+	}
+
+	turns, err := model.Query[models.Turn]().
+		WhereEq("game_id", game.ID).
+		OrderByDesc("number").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	var turn0 *models.Turn
+	var turn0OrderSetsCount int
+	var turn0SurveyOrdersCount int
+	for i := range turns {
+		if turns[i].Number == 0 {
+			t0 := turns[i]
+			turn0 = &t0
+			break
+		}
+	}
+	if turn0 != nil {
+		turn0OrderSetsCount, err = model.Query[models.OrderSet]().
+			WhereEq("turn_id", turn0.ID).
+			Count(r)
+		if err != nil {
+			return web.Fail(err)
+		}
+
+		orderSetIDs := db.Table("order_sets").
+			Select("id").
+			WhereEq("turn_id", turn0.ID)
+		turn0SurveyOrdersCount, err = model.Query[models.Order]().
+			WhereIn("order_set_id", orderSetIDs).
+			WhereEq("kind", models.OrderKindSensorSurveyPlanet).
+			Count(r)
+		if err != nil {
+			return web.Fail(err)
 		}
 	}
 
@@ -267,12 +312,18 @@ func Show(r *web.Request) *web.Response {
 		"templates":                      templates,
 		"species_missing_template_count": speciesMissingTemplate,
 		"nations_missing_template_count": nationsMissingTemplate,
+		"nations_materialized_count":     nationsMaterializedCount,
 		"gamemasters":                    gamemasters,
 		"active_gamemasters_count":       len(activeGMIDs),
 		"available_gamemasters":          availableGamemasters,
 		"players":                        players,
 		"invitations":                    invitations,
+		"pending_invitations_count":      pendingInvitationsCount,
 		"invitable_users":                invitableUsers,
+		"turns":                          turns,
+		"turn_0":                         turn0,
+		"turn_0_order_sets_count":        turn0OrderSetsCount,
+		"turn_0_survey_orders_count":     turn0SurveyOrdersCount,
 		"now":                            now,
 	})
 }

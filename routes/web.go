@@ -11,6 +11,7 @@ import (
 	"app/handlers/admingamegamemasters"
 	"app/handlers/admingames"
 	"app/handlers/dashboard"
+	"app/handlers/gameassets"
 	"app/handlers/gameclusterplanets"
 	"app/handlers/gameclusters"
 	"app/handlers/gameclusterstellia"
@@ -19,10 +20,13 @@ import (
 	"app/handlers/gameimports"
 	"app/handlers/gameinvitations"
 	"app/handlers/gamenations"
+	"app/handlers/gamependinginvitations"
 	"app/handlers/gameplayers"
 	"app/handlers/games"
 	"app/handlers/gamespecies"
 	"app/handlers/gamestages"
+	"app/handlers/gameturnreleases"
+	"app/handlers/gameturns"
 	"app/handlers/impersonations"
 	"app/handlers/nationassignments"
 	"app/handlers/playergamepreferences"
@@ -94,6 +98,11 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Get("/games/{game}/cluster/stellia/{stellium}", gameclusterstellia.Show).Name("games.cluster.stellia.show")
 
 			route.Post("/games/{game}/stage", gamestages.Store).Name("games.stages.store")
+			route.Get("/games/{game}/assets", gameassets.Index).Name("games.assets.index")
+			route.Post("/games/{game}/assets", gameassets.Store).Name("games.assets.store")
+			route.Post("/games/{game}/turns", gameturns.Store).Name("games.turns.store")
+			route.Get("/games/{game}/turns/{turn}", gameturns.Show).Name("games.turns.show")
+			route.Post("/games/{game}/turns/{turn}/release", gameturnreleases.Store).Name("games.turns.release.store")
 
 			route.Post("/games/{game}/gamemasters", gamegamemasters.Store).Name("games.gamemasters.store")
 			route.Patch("/games/{game}/gamemasters/{gamemaster}", gamegamemasters.Update).Name("games.gamemasters.update")
@@ -101,6 +110,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Patch("/games/{game}/players/{player}", gameplayers.Update).Name("games.players.update")
 
 			route.Post("/games/{game}/invitations", gameinvitations.Store).Name("games.invitations.store")
+			route.Delete("/games/{game}/invitations/pending", gamependinginvitations.Destroy).Name("games.invitations.pending.destroy")
 			route.Delete("/games/{game}/invitations/{invitation}", gameinvitations.Destroy).Name("games.invitations.destroy")
 
 			route.Post("/games/{game}/species", gamespecies.Store).Name("games.species.store")

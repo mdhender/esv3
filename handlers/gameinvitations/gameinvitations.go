@@ -54,6 +54,8 @@ func Store(r *web.Request) *web.Response {
 		switch {
 		case errors.Is(err, actions.ErrGameArchived):
 			return web.Invalid("user_id", "Invitations cannot be sent for an archived game.")
+		case errors.Is(err, actions.ErrGameNotAcceptingInvitations):
+			return web.Invalid("user_id", "Invitations are closed once the game is running.")
 		case errors.Is(err, actions.ErrAdminCannotPlay):
 			return web.Invalid("user_id", "Administrators are not allowed to play in games.")
 		case errors.Is(err, actions.ErrAlreadyPlayer):

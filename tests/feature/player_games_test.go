@@ -180,7 +180,7 @@ func TestPlayerCanAcceptAndDeclineGameInvitations(t *testing.T) {
 
 	joinGame := createManagedGame(t, client, &gm, "Vanguard", models.GameStageAcceptingPlayers)
 	declineGame := createManagedGame(t, client, &gm, "Declined", models.GameStageAcceptingPlayers)
-	reactivateGame := createManagedGame(t, client, &gm, "Returning", models.GameStageRunning)
+	reactivateGame := createManagedGame(t, client, &gm, "Returning", models.GameStageAcceptingPlayers)
 
 	_, _, joinPlanet := createStarSystem(t, client, &joinGame, 0, 0, 0)
 	joinSpecies := models.Species{GameID: joinGame.ID, Number: 1, Name: "Terrans", HomePlanetID: joinPlanet.ID}
