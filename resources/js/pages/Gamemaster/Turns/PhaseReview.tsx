@@ -73,7 +73,7 @@ export default function PhaseReview({ game, turn, phase, passive_survey_probes }
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2.5">
-                        <Form action={phaseUrl} method="patch">
+                        <Form action={phaseUrl} method="patch" options={{ preserveScroll: true }}>
                             {({ processing }) => (
                                 <>
                                     <input type="hidden" name="action" value="rerun" />

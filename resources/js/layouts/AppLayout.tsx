@@ -1,7 +1,8 @@
 import { Link, usePage } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { ClusterEmblem } from '../components/ClusterEmblem';
+import { NotificationLog, readStoredLogOpen, writeStoredLogOpen } from '../components/NotificationLog';
 import type { SharedProps, User } from '../types';
 
 function roleLabels(user: User): string[] {
@@ -19,6 +20,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
     const { auth, status } = page.props;
     const flashStatus = typeof page.flash?.status === 'string' ? page.flash.status : null;
     const notice = flashStatus ?? (typeof status === 'string' ? status : null);
+    const [logOpen, setLogOpen] = useState<boolean>(() => readStoredLogOpen());
+    const [logCount, setLogCount] = useState(0);
+
+    const handleLogOpenChange = (next: boolean) => {
+        setLogOpen(next);
+        writeStoredLogOpen(next);
+    };
     const user = auth.user;
     const impersonator = auth.impersonator;
     const isDashboard = page.url === '/dashboard' || page.url.startsWith('/dashboard?');
@@ -134,13 +142,26 @@ export function AppLayout({ children }: { children: ReactNode }) {
                     </div>
 
                     {user && (
-                        <nav aria-label="Account" className="flex flex-wrap items-center gap-4">
+                        <nav aria-label="Account" className="flex flex-wrap items-center gap-3">
                             <div className="flex items-center gap-2.5 text-sm">
                                 <span className="font-medium text-starlight">{user.name}</span>
                                 <span className="hidden font-mono text-xs text-nebula sm:inline">
                                     ({roleLabels(user).join(' / ')})
                                 </span>
                             </div>
+
+                            <button
+                                type="button"
+                                onClick={() => handleLogOpenChange(!logOpen)}
+                                aria-expanded={logOpen}
+                                className={`cursor-pointer rounded-md border px-3 py-1.5 font-mono text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry ${
+                                    logOpen
+                                        ? 'border-telemetry/60 bg-telemetry/15 text-telemetry'
+                                        : 'border-nebula/30 bg-console text-nebula hover:border-telemetry/60 hover:text-telemetry'
+                                }`}
+                            >
+                                Log{logCount > 0 ? ` (${logCount})` : ''}
+                            </button>
 
                             <Link
                                 href="/logout"
@@ -155,18 +176,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </div>
             </header>
 
-            <main className="mx-auto w-full max-w-6xl grow px-5 py-10 sm:px-8">
-                {notice && (
-                    <div
-                        role="status"
-                        className="mb-6 rounded-lg border border-telemetry/35 bg-telemetry/10 px-4 py-3 font-mono text-xs text-telemetry"
-                    >
-                        {notice}
-                    </div>
-                )}
+            <main className="mx-auto w-full max-w-6xl grow px-5 py-10 sm:px-8">{children}</main>
 
-                {children}
-            </main>
+            <NotificationLog
+                notice={notice}
+                flashToken={page.flash ?? page.url}
+                open={logOpen}
+                onOpenChange={handleLogOpenChange}
+                onCountChange={setLogCount}
+            />
         </div>
     );
 }

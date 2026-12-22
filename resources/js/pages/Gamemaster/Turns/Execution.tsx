@@ -143,7 +143,11 @@ export default function Execution({
                             </p>
                         </div>
 
-                        <Form action={`/gamemaster/games/${game.id}/turns/${turn.id}/lock`} method="post">
+                        <Form
+                            action={`/gamemaster/games/${game.id}/turns/${turn.id}/lock`}
+                            method="post"
+                            options={{ preserveScroll: true }}
+                        >
                             {({ errors, processing }) => (
                                 <div className="flex flex-col items-end gap-1">
                                     <button
@@ -202,7 +206,11 @@ export default function Execution({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3">
-                            <Form action={`/gamemaster/games/${game.id}/turns/${turn.id}/execution`} method="delete">
+                            <Form
+                                action={`/gamemaster/games/${game.id}/turns/${turn.id}/execution`}
+                                method="delete"
+                                options={{ preserveScroll: true }}
+                            >
                                 {({ errors, processing }) => (
                                     <div className="flex flex-col items-end gap-1">
                                         <button
@@ -221,7 +229,11 @@ export default function Execution({
                                 )}
                             </Form>
 
-                            <Form action={`/gamemaster/games/${game.id}/turns/${turn.id}/execution`} method="post">
+                            <Form
+                                action={`/gamemaster/games/${game.id}/turns/${turn.id}/execution`}
+                                method="post"
+                                options={{ preserveScroll: true }}
+                            >
                                 {({ errors, processing }) => (
                                     <div className="flex flex-col items-end gap-1">
                                         <button
@@ -255,7 +267,11 @@ export default function Execution({
 
                     <div className="flex flex-wrap items-center gap-2">
                         {can_unlock_turn && (
-                            <Form action={`/gamemaster/games/${game.id}/turns/${turn.id}/lock`} method="delete">
+                            <Form
+                                action={`/gamemaster/games/${game.id}/turns/${turn.id}/lock`}
+                                method="delete"
+                                options={{ preserveScroll: true }}
+                            >
                                 {({ processing }) => (
                                     <button
                                         type="submit"
@@ -269,7 +285,11 @@ export default function Execution({
                         )}
 
                         {turn.status !== 'released' && can_unwind_set && !all_phases_accepted && (
-                            <Form action={`/gamemaster/games/${game.id}/turns/${turn.id}/execution`} method="delete">
+                            <Form
+                                action={`/gamemaster/games/${game.id}/turns/${turn.id}/execution`}
+                                method="delete"
+                                options={{ preserveScroll: true }}
+                            >
                                 {({ processing }) => (
                                     <button
                                         type="submit"
@@ -325,7 +345,7 @@ export default function Execution({
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-2">
-                                    <Form action={phaseUrl} method="patch">
+                                    <Form action={phaseUrl} method="patch" options={{ preserveScroll: true }}>
                                         {({ processing }) => (
                                             <>
                                                 <input type="hidden" name="action" value={runAction} />
@@ -357,7 +377,7 @@ export default function Execution({
                                         </button>
                                     )}
 
-                                    <Form action={phaseUrl} method="patch">
+                                    <Form action={phaseUrl} method="patch" options={{ preserveScroll: true }}>
                                         {({ processing }) => (
                                             <>
                                                 <input type="hidden" name="action" value="accept" />
@@ -372,7 +392,7 @@ export default function Execution({
                                         )}
                                     </Form>
 
-                                    <Form action={phaseUrl} method="patch">
+                                    <Form action={phaseUrl} method="patch" options={{ preserveScroll: true }}>
                                         {({ processing }) => (
                                             <>
                                                 <input type="hidden" name="action" value="unwind" />
