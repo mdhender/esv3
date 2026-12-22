@@ -67,3 +67,48 @@
         rgba(255, 255, 255, 0.02) 4px
     );
 }
+
+.serial-dots-red {
+    background: radial-gradient(circle, rgba(23, 18, 15, 0.2) 1.5px, transparent 2px) 0 0 / 8px 8px #c4281a;
+}
+
+.serial-dots-blue {
+    background: radial-gradient(circle, rgba(23, 18, 15, 0.28) 1.5px, transparent 2px) 0 0 / 8px 8px #1f4a99;
+}
+
+.serial-logo {
+    -webkit-text-stroke: 3px #17120f;
+    paint-order: stroke fill;
+    text-shadow:
+        3px 3px 0 #17120f,
+        7px 7px 0 #17120f;
+}
+
+.deco-rays {
+    background: repeating-conic-gradient(from 0deg at 50% 100%, #0e2f36 0deg 6deg, #08222a 6deg 12deg);
+}
+
+.deco-steps {
+    clip-path: polygon(
+        20px 0,
+        calc(100% - 20px) 0,
+        calc(100% - 20px) 10px,
+        calc(100% - 10px) 10px,
+        calc(100% - 10px) 20px,
+        100% 20px,
+        100% calc(100% - 20px),
+        calc(100% - 10px) calc(100% - 20px),
+        calc(100% - 10px) calc(100% - 10px),
+        calc(100% - 20px) calc(100% - 10px),
+        calc(100% - 20px) 100%,
+        20px 100%,
+        20px calc(100% - 10px),
+        10px calc(100% - 10px),
+        10px calc(100% - 20px),
+        0 calc(100% - 20px),
+        0 20px,
+        10px 20px,
+        10px 10px,
+        20px 10px
+    );
+}

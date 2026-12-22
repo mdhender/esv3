@@ -36,6 +36,19 @@ import (
 func Web(route *routing.Router, cfg *config.Config) {
 	route.Get("/", welcome.Show).Name("home")
 
+	route.Inertia("/landing-variant-1", "LandingVariants/Variant1").Name("landing-variants.1")
+	route.Inertia("/landing-variant-1a", "LandingVariants/Variant1a").Name("landing-variants.1a")
+	route.Inertia("/landing-variant-1b", "LandingVariants/Variant1b").Name("landing-variants.1b")
+	route.Inertia("/landing-variant-2", "LandingVariants/Variant2").Name("landing-variants.2")
+	route.Inertia("/landing-variant-2a", "LandingVariants/Variant2a").Name("landing-variants.2a")
+	route.Inertia("/landing-variant-2b", "LandingVariants/Variant2b").Name("landing-variants.2b")
+	route.Inertia("/landing-variant-3", "LandingVariants/Variant3").Name("landing-variants.3")
+	route.Inertia("/landing-variant-3a", "LandingVariants/Variant3a").Name("landing-variants.3a")
+	route.Inertia("/landing-variant-3b", "LandingVariants/Variant3b").Name("landing-variants.3b")
+	route.Inertia("/landing-variant-4", "LandingVariants/Variant4").Name("landing-variants.4")
+	route.Inertia("/landing-variant-4a", "LandingVariants/Variant4a").Name("landing-variants.4a")
+	route.Inertia("/landing-variant-4b", "LandingVariants/Variant4b").Name("landing-variants.4b")
+
 	route.Middleware(auth.RedirectIfAuthenticated{}).Group(func(route *routing.Router) {
 		route.Get("/login", sessions.Create).Name("login")
 		route.Post("/login", sessions.Store)
