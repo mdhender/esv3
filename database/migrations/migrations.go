@@ -65,4 +65,8 @@ var All = []db.Migration{
 	{Name: "2026_12_21_182300_create_broadcast_deliveries_table", Run: createBroadcastDeliveriesTable},
 	{Name: "2026_12_22_103500_create_turn_phases_table", Run: createTurnPhasesTable},
 	{Name: "2026_12_22_124500_add_review_status_to_turn_phases_table", Run: addReviewStatusToTurnPhasesTable},
+	{Name: "2026_12_22_130000_create_passive_survey_probe_reports_table", Run: createPassiveSurveyProbeReportsTable},
+	{Name: "2026_12_22_130100_create_passive_survey_probe_planets_table", Run: createPassiveSurveyProbePlanetsTable},
+	{Name: "2026_12_22_130200_create_passive_survey_probe_entities_table", Run: createPassiveSurveyProbeEntitiesTable},
+	{Name: "2026_12_22_130300_create_turn_phase_events_table", Run: createTurnPhaseEventsTable},
 }

@@ -70,6 +70,35 @@ type TurnPhase struct {
 	Turn *Turn `json:"turn,omitzero" model:"belongs_to"`
 }
 
+type TurnPhaseEventKind string
+
+const (
+	TurnPhaseEventInventoryDelta         TurnPhaseEventKind = "inventory_delta"
+	TurnPhaseEventPopulationDelta        TurnPhaseEventKind = "population_delta"
+	TurnPhaseEventEntityStateChange      TurnPhaseEventKind = "entity_state_change"
+	TurnPhaseEventOrderStatusChange      TurnPhaseEventKind = "order_status_change"
+	TurnPhaseEventRecordCreated          TurnPhaseEventKind = "record_created"
+	TurnPhaseEventSensorFuelReserveDelta TurnPhaseEventKind = "sensor_fuel_reserve_delta"
+)
+
+type TurnPhaseEvent struct {
+	model.Model
+
+	ID        int64              `json:"id"`
+	GameID    int64              `json:"game_id"`
+	TurnID    int64              `json:"turn_id"`
+	PhaseKey  string             `json:"phase_key"`
+	Kind      TurnPhaseEventKind `json:"kind"`
+	EntityID  *int64             `json:"entity_id"`
+	Payload   string             `json:"payload"`
+	CreatedAt time.Time          `json:"created_at"`
+	UpdatedAt time.Time          `json:"updated_at"`
+
+	Game   *Game   `json:"game,omitzero" model:"belongs_to"`
+	Turn   *Turn   `json:"turn,omitzero" model:"belongs_to"`
+	Entity *Entity `json:"entity,omitzero" model:"belongs_to"`
+}
+
 func (t Turn) CanAcceptOrders() bool {
 	return t.Number > 0 && t.Status == TurnStatusOpen
 }

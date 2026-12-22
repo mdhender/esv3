@@ -66,11 +66,21 @@ func Show(r *web.Request) *web.Response {
 		}
 	}
 
-	return inertia.Render("Gamemaster/Turns/PhaseReview", inertia.Props{
+	props := inertia.Props{
 		"game":  game,
 		"turn":  turn,
 		"phase": phase,
-	})
+	}
+
+	if phaseKey == engine.PhasePassiveSurveyProbes {
+		review, err := actions.LoadPassiveSurveyProbesReview(r, &game, &turn)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["passive_survey_probes"] = review
+	}
+
+	return inertia.Render("Gamemaster/Turns/PhaseReview", props)
 }
 
 func Update(r *web.Request) *web.Response {
@@ -117,15 +127,20 @@ func Update(r *web.Request) *web.Response {
 		}
 	}
 
+	suffix := " (no-op)"
+	if def.IsImplemented {
+		suffix = ""
+	}
+
 	switch form.Action {
 	case models.TurnPhaseActionRun:
-		inertia.Flash(r, "status", fmt.Sprintf("Phase %02d (%s) executed (no-op). Ready for review.", def.Sequence, def.Name))
+		inertia.Flash(r, "status", fmt.Sprintf("Phase %02d (%s) executed%s. Ready for review.", def.Sequence, def.Name, suffix))
 	case models.TurnPhaseActionRerun:
-		inertia.Flash(r, "status", fmt.Sprintf("Phase %02d (%s) cleared and rerun (no-op).", def.Sequence, def.Name))
+		inertia.Flash(r, "status", fmt.Sprintf("Phase %02d (%s) cleared and rerun%s.", def.Sequence, def.Name, suffix))
 	case models.TurnPhaseActionAccept:
 		inertia.Flash(r, "status", fmt.Sprintf("Phase %02d (%s) accepted.", def.Sequence, def.Name))
 	case models.TurnPhaseActionUnwind:
-		inertia.Flash(r, "status", fmt.Sprintf("Phase %02d (%s) and all later phases unwound (no-op).", def.Sequence, def.Name))
+		inertia.Flash(r, "status", fmt.Sprintf("Phase %02d (%s) and all later phases unwound%s.", def.Sequence, def.Name, suffix))
 	}
 
 	if form.Action == models.TurnPhaseActionRerun && form.ReturnTo == "review" {

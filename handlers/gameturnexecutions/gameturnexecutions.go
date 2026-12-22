@@ -112,7 +112,7 @@ func Destroy(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 
-	inertia.Flash(r, "status", fmt.Sprintf("Unwound all execution phases for Turn %d (no-op).", turn.Number))
+	inertia.Flash(r, "status", fmt.Sprintf("Unwound all execution phases for Turn %d.", turn.Number))
 
 	return web.Redirect(fmt.Sprintf("/gamemaster/games/%d/turns/%d/execution", game.ID, turn.ID))
 }

@@ -27,20 +27,21 @@ var (
 )
 
 type TurnPhaseSummary struct {
-	Sequence    int                    `json:"sequence"`
-	Key         engine.PhaseKey        `json:"key"`
-	Name        string                 `json:"name"`
-	Description string                 `json:"description"`
-	Status      models.TurnPhaseStatus `json:"status"`
-	RunCount    int                    `json:"run_count"`
-	LastAction  *string                `json:"last_action"`
-	ExecutedAt  *time.Time             `json:"executed_at"`
-	IsCurrent   bool                   `json:"is_current"`
-	CanRun      bool                   `json:"can_run"`
-	CanRerun    bool                   `json:"can_rerun"`
-	CanReview   bool                   `json:"can_review"`
-	CanAccept   bool                   `json:"can_accept"`
-	CanUnwind   bool                   `json:"can_unwind"`
+	Sequence      int                    `json:"sequence"`
+	Key           engine.PhaseKey        `json:"key"`
+	Name          string                 `json:"name"`
+	Description   string                 `json:"description"`
+	IsImplemented bool                   `json:"is_implemented"`
+	Status        models.TurnPhaseStatus `json:"status"`
+	RunCount      int                    `json:"run_count"`
+	LastAction    *string                `json:"last_action"`
+	ExecutedAt    *time.Time             `json:"executed_at"`
+	IsCurrent     bool                   `json:"is_current"`
+	CanRun        bool                   `json:"can_run"`
+	CanRerun      bool                   `json:"can_rerun"`
+	CanReview     bool                   `json:"can_review"`
+	CanAccept     bool                   `json:"can_accept"`
+	CanUnwind     bool                   `json:"can_unwind"`
 }
 
 type TurnExecutionSummary struct {
@@ -141,20 +142,21 @@ func LoadTurnExecution(ctx context.Context, game *models.Game, turn *models.Turn
 		isAccepted := row.Status == models.TurnPhaseStatusAccepted
 
 		summaries = append(summaries, TurnPhaseSummary{
-			Sequence:    def.Sequence,
-			Key:         def.Key,
-			Name:        def.Name,
-			Description: def.Description,
-			Status:      row.Status,
-			RunCount:    row.RunCount,
-			LastAction:  row.LastAction,
-			ExecutedAt:  row.ExecutedAt,
-			IsCurrent:   isCurrent,
-			CanRun:      isCurrent && isPending,
-			CanRerun:    isCurrent && isReview,
-			CanReview:   isCurrent && isReview,
-			CanAccept:   isCurrent && isReview,
-			CanUnwind:   canExecute && isAccepted,
+			Sequence:      def.Sequence,
+			Key:           def.Key,
+			Name:          def.Name,
+			Description:   def.Description,
+			IsImplemented: def.IsImplemented,
+			Status:        row.Status,
+			RunCount:      row.RunCount,
+			LastAction:    row.LastAction,
+			ExecutedAt:    row.ExecutedAt,
+			IsCurrent:     isCurrent,
+			CanRun:        isCurrent && isPending,
+			CanRerun:      isCurrent && isReview,
+			CanReview:     isCurrent && isReview,
+			CanAccept:     isCurrent && isReview,
+			CanUnwind:     canExecute && isAccepted,
 		})
 	}
 
@@ -258,6 +260,10 @@ func RunTurnPhaseAction(
 				return ErrTurnPhaseOutOfOrder
 			}
 
+			if err := executeTurnPhase(ctx, game, turn, targetDef.Key); err != nil {
+				return err
+			}
+
 			lastAction := string(models.TurnPhaseActionRun)
 			if err := model.Update(ctx, &targetRow, db.Values{
 				"status":      models.TurnPhaseStatusReview,
@@ -277,6 +283,13 @@ func RunTurnPhaseAction(
 		case models.TurnPhaseActionRerun:
 			if !priorAllAccepted || targetRow.Status != models.TurnPhaseStatusReview {
 				return ErrTurnPhaseNotInReview
+			}
+
+			if err := unwindTurnPhase(ctx, game, turn, targetDef.Key); err != nil {
+				return err
+			}
+			if err := executeTurnPhase(ctx, game, turn, targetDef.Key); err != nil {
+				return err
 			}
 
 			lastAction := string(models.TurnPhaseActionRerun)
@@ -327,13 +340,19 @@ func RunTurnPhaseAction(
 			}
 
 			unwoundAction := string(models.TurnPhaseActionUnwind)
-			for _, def := range defs {
+			for i := len(defs) - 1; i >= 0; i-- {
+				def := defs[i]
 				if def.Sequence < targetDef.Sequence {
-					continue
+					break
 				}
 				row := rowsByKey[def.Key]
 				if row.Status == models.TurnPhaseStatusPending && row.RunCount == 0 && row.ExecutedAt == nil && def.Sequence > targetDef.Sequence {
 					continue
+				}
+				if row.Status != models.TurnPhaseStatusPending || row.RunCount > 0 {
+					if err := unwindTurnPhase(ctx, game, turn, def.Key); err != nil {
+						return err
+					}
 				}
 				var lastAction *string
 				if def.Sequence == targetDef.Sequence {
@@ -471,10 +490,17 @@ func UnwindTurnExecution(ctx context.Context, game *models.Game, turn *models.Tu
 		}
 
 		unwoundAction := string(models.TurnPhaseActionUnwind)
-		for _, def := range engine.Phases() {
+		defs := engine.Phases()
+		for i := len(defs) - 1; i >= 0; i-- {
+			def := defs[i]
 			row := rowsByKey[def.Key]
 			if row.Status == models.TurnPhaseStatusPending && row.RunCount == 0 && row.ExecutedAt == nil {
 				continue
+			}
+			if row.Status != models.TurnPhaseStatusPending || row.RunCount > 0 {
+				if err := unwindTurnPhase(ctx, game, turn, def.Key); err != nil {
+					return err
+				}
 			}
 			if err := model.Update(ctx, &row, db.Values{
 				"status":      models.TurnPhaseStatusPending,
@@ -538,4 +564,17 @@ func ensureTurnPhaseRows(ctx context.Context, turnID int64) (map[engine.PhaseKey
 	}
 
 	return rowsByKey, nil
+}
+
+func executeTurnPhase(ctx context.Context, game *models.Game, turn *models.Turn, phaseKey engine.PhaseKey) error {
+	switch phaseKey {
+	case engine.PhasePassiveSurveyProbes:
+		return ExecutePassiveSurveyProbes(ctx, game, turn)
+	default:
+		return nil
+	}
+}
+
+func unwindTurnPhase(ctx context.Context, game *models.Game, turn *models.Turn, phaseKey engine.PhaseKey) error {
+	return UnwindPhaseEvents(ctx, turn, phaseKey)
 }

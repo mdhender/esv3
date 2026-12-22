@@ -31,10 +31,11 @@ const (
 )
 
 type PhaseDefinition struct {
-	Sequence    int      `json:"sequence"`
-	Key         PhaseKey `json:"key"`
-	Name        string   `json:"name"`
-	Description string   `json:"description"`
+	Sequence      int      `json:"sequence"`
+	Key           PhaseKey `json:"key"`
+	Name          string   `json:"name"`
+	Description   string   `json:"description"`
+	IsImplemented bool     `json:"is_implemented"`
 }
 
 var turnPhases = []PhaseDefinition{
@@ -46,7 +47,7 @@ var turnPhases = []PhaseDefinition{
 	{Sequence: 6, Key: PhaseTransfers, Name: "Transfer Orders", Description: "Transfers orders are executed."},
 	{Sequence: 7, Key: PhaseAssembly, Name: "Assembly Orders", Description: "Assembly orders are executed."},
 	{Sequence: 8, Key: PhaseMarketTrade, Name: "Market & Trade Station Orders", Description: "Market and trade station orders are executed."},
-	{Sequence: 9, Key: PhasePassiveSurveyProbes, Name: "Passive Survey Probes", Description: "Passive Survey Probes are compiled."},
+	{Sequence: 9, Key: PhasePassiveSurveyProbes, Name: "Passive Survey Probes", Description: "Passive Survey Probes are compiled.", IsImplemented: true},
 	{Sequence: 10, Key: PhaseSurvey, Name: "Survey Orders", Description: "Survey orders are executed."},
 	{Sequence: 11, Key: PhaseProbeSensorReports, Name: "Probe & Sensor Reports", Description: "Probe and Sensor reports are compiled."},
 	{Sequence: 12, Key: PhaseEspionage, Name: "Espionage Orders", Description: "Espionage orders are executed."},

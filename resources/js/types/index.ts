@@ -123,6 +123,7 @@ export interface TurnPhaseSummary {
     key: string;
     name: string;
     description: string;
+    is_implemented: boolean;
     status: TurnPhaseStatus;
     run_count: number;
     last_action: string | null;
@@ -133,6 +134,64 @@ export interface TurnPhaseSummary {
     can_review: boolean;
     can_accept: boolean;
     can_unwind: boolean;
+}
+
+export type PassiveSurveyProbeStatus = 'compiled' | 'insufficient_fuel';
+
+export interface PassiveSurveyProbePlanetView {
+    planet_id: number;
+    orbit: number;
+    classification: string | null;
+    orbiting_entities_count: number;
+}
+
+export interface PassiveSurveyProbeEntityView {
+    entity_id: number;
+    entity_kind: string;
+    ring: number;
+    approx_mass: number;
+    approx_production_units: number | null;
+}
+
+export interface PassiveSurveyProbeReportView {
+    id: number;
+    nation_id: number;
+    nation_name: string;
+    observer_entity_id: number;
+    observer_name: string;
+    observer_kind: string;
+    status: PassiveSurveyProbeStatus;
+    sensor_tech_level: number;
+    fuel_twentieths: number;
+    fuel_required: number;
+    fuel_consumed: number;
+    stellium_id: number;
+    stellium_x: number;
+    stellium_y: number;
+    stellium_z: number;
+    stellium_stars_count: number;
+    star_id: number;
+    star_sequence: number;
+    star_planets_count: number;
+    planet_id: number;
+    planet_orbit: number;
+    planet_ships_count: number;
+    planet_orbital_colonies_count: number;
+    planet_enclosed_surface_colonies_count: number;
+    planet_open_surface_colonies_count: number;
+    probes_recorded_count: number;
+    planets: PassiveSurveyProbePlanetView[];
+    entities: PassiveSurveyProbeEntityView[];
+}
+
+export interface PassiveSurveyProbesReview {
+    total_observers: number;
+    compiled_count: number;
+    insufficient_fuel_count: number;
+    total_fuel_consumed: number;
+    total_probes_recorded: number;
+    events_count: number;
+    reports: PassiveSurveyProbeReportView[];
 }
 
 export type OrderSetStatus = 'draft' | 'submitted';
