@@ -25,6 +25,9 @@ import (
 	"app/handlers/games"
 	"app/handlers/gamespecies"
 	"app/handlers/gamestages"
+	"app/handlers/gameturnexecutions"
+	"app/handlers/gameturnlocks"
+	"app/handlers/gameturnphases"
 	"app/handlers/gameturnreleases"
 	"app/handlers/gameturns"
 	"app/handlers/impersonations"
@@ -102,6 +105,13 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Post("/games/{game}/assets", gameassets.Store).Name("games.assets.store")
 			route.Post("/games/{game}/turns", gameturns.Store).Name("games.turns.store")
 			route.Get("/games/{game}/turns/{turn}", gameturns.Show).Name("games.turns.show")
+			route.Post("/games/{game}/turns/{turn}/lock", gameturnlocks.Store).Name("games.turns.lock.store")
+			route.Delete("/games/{game}/turns/{turn}/lock", gameturnlocks.Destroy).Name("games.turns.lock.destroy")
+			route.Get("/games/{game}/turns/{turn}/execution", gameturnexecutions.Show).Name("games.turns.execution.show")
+			route.Post("/games/{game}/turns/{turn}/execution", gameturnexecutions.Store).Name("games.turns.execution.store")
+			route.Delete("/games/{game}/turns/{turn}/execution", gameturnexecutions.Destroy).Name("games.turns.execution.destroy")
+			route.Get("/games/{game}/turns/{turn}/execution/phases/{phase}", gameturnphases.Show).Name("games.turns.execution.phases.show")
+			route.Patch("/games/{game}/turns/{turn}/execution/phases/{phase}", gameturnphases.Update).Name("games.turns.execution.phases.update")
 			route.Post("/games/{game}/turns/{turn}/release", gameturnreleases.Store).Name("games.turns.release.store")
 
 			route.Post("/games/{game}/gamemasters", gamegamemasters.Store).Name("games.gamemasters.store")

@@ -584,12 +584,21 @@ export default function Show({
                                         )}
                                     </div>
 
-                                    <Link
-                                        href={`/gamemaster/games/${game.id}/turns/${turn.id}`}
-                                        className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-3.5 py-1.5 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25"
-                                    >
-                                        {turn.status === 'review' ? 'Review & Release →' : 'Inspect Turn →'}
-                                    </Link>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Link
+                                            href={`/gamemaster/games/${game.id}/turns/${turn.id}/execution`}
+                                            className="rounded-lg border border-brass/50 bg-brass/15 px-3.5 py-1.5 font-mono text-xs font-medium text-brass-bright transition-colors hover:border-brass hover:bg-brass/25"
+                                        >
+                                            {turn.status === 'released' ? 'Execution Log →' : 'Execute Turn →'}
+                                        </Link>
+
+                                        <Link
+                                            href={`/gamemaster/games/${game.id}/turns/${turn.id}`}
+                                            className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-3.5 py-1.5 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25"
+                                        >
+                                            {turn.status === 'review' ? 'Review & Release →' : 'Inspect Turn →'}
+                                        </Link>
+                                    </div>
                                 </li>
                             );
                         })}

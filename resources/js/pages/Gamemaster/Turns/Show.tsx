@@ -88,28 +88,37 @@ export default function Show({ game, turn, order_sets, can_release }: ShowProps)
                         </p>
                     </div>
 
-                    {can_release && (
-                        <Form action={`/gamemaster/games/${game.id}/turns/${turn.id}/release`} method="post">
-                            {({ errors, processing }) => (
-                                <div className="flex flex-col items-end gap-1.5">
-                                    <button
-                                        type="submit"
-                                        disabled={processing}
-                                        className="cursor-pointer rounded-lg border border-brass bg-brass px-4 py-2 font-display text-sm font-semibold text-void transition-colors hover:bg-brass-bright disabled:cursor-not-allowed disabled:opacity-60"
-                                    >
-                                        {processing
-                                            ? 'Releasing...'
-                                            : `Release Turn ${turn.number} & Open Turn ${turn.number + 1}`}
-                                    </button>
-                                    {errors.turn && (
-                                        <p role="alert" className="text-xs text-alert">
-                                            {errors.turn}
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-                        </Form>
-                    )}
+                    <div className="flex flex-wrap items-center gap-3">
+                        <Link
+                            href={`/gamemaster/games/${game.id}/turns/${turn.id}/execution`}
+                            className="rounded-lg border border-telemetry/60 bg-telemetry/15 px-4 py-2 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25"
+                        >
+                            {turn.status === 'released' ? 'View Execution Phases →' : 'Execute Turn Phases →'}
+                        </Link>
+
+                        {can_release && (
+                            <Form action={`/gamemaster/games/${game.id}/turns/${turn.id}/release`} method="post">
+                                {({ errors, processing }) => (
+                                    <div className="flex flex-col items-end gap-1.5">
+                                        <button
+                                            type="submit"
+                                            disabled={processing}
+                                            className="cursor-pointer rounded-lg border border-brass bg-brass px-4 py-2 font-display text-sm font-semibold text-void transition-colors hover:bg-brass-bright disabled:cursor-not-allowed disabled:opacity-60"
+                                        >
+                                            {processing
+                                                ? 'Releasing...'
+                                                : `Release Turn ${turn.number} & Open Turn ${turn.number + 1}`}
+                                        </button>
+                                        {errors.turn && (
+                                            <p role="alert" className="text-xs text-alert">
+                                                {errors.turn}
+                                            </p>
+                                        )}
+                                    </div>
+                                )}
+                            </Form>
+                        )}
+                    </div>
                 </div>
             </section>
 

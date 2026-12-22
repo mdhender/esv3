@@ -63,4 +63,6 @@ var All = []db.Migration{
 	{Name: "2026_12_21_182100_create_broadcast_orders_table", Run: createBroadcastOrdersTable},
 	{Name: "2026_12_21_182200_create_broadcast_order_targets_table", Run: createBroadcastOrderTargetsTable},
 	{Name: "2026_12_21_182300_create_broadcast_deliveries_table", Run: createBroadcastDeliveriesTable},
+	{Name: "2026_12_22_103500_create_turn_phases_table", Run: createTurnPhasesTable},
+	{Name: "2026_12_22_124500_add_review_status_to_turn_phases_table", Run: addReviewStatusToTurnPhasesTable},
 }

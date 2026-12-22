@@ -164,21 +164,15 @@ func AdvanceGameStage(ctx context.Context, game *models.Game, next models.GameSt
 			return ErrTurn0NotPrepared
 		}
 
-		return db.Transaction(ctx, func(ctx context.Context) error {
-			if err := executeTurnOrdersInTx(ctx, game, &turn0); err != nil {
-				return err
-			}
+		values := db.Values{
+			"stage":      next,
+			"started_at": date.Now(ctx),
+		}
+		if err := model.Update(ctx, game, values); err != nil {
+			return fmt.Errorf("advance game stage: %w", err)
+		}
 
-			values := db.Values{
-				"stage":      next,
-				"started_at": date.Now(ctx),
-			}
-			if err := model.Update(ctx, game, values); err != nil {
-				return fmt.Errorf("advance game stage: %w", err)
-			}
-
-			return nil
-		})
+		return nil
 	}
 
 	values := db.Values{"stage": next}

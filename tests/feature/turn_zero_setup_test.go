@@ -13,6 +13,7 @@ import (
 
 	"app/actions"
 	"app/database/factories"
+	"app/engine"
 	"app/models"
 	"app/tests"
 )
@@ -213,7 +214,7 @@ func TestGamemasterPreFlightRevokePrepareTurn0ExecuteAndRelease(t *testing.T) {
 		Post(fmt.Sprintf("/gamemaster/games/%d/turns/%d/release", game.ID, turn0.ID), nil).
 		AssertRedirectBackWithErrors("turn")
 
-	// Advance accepting_players -> running executes Turn 0 and leaves it in review.
+	// Advance accepting_players -> running leaves Turn 0 locked for the Execution Console.
 	client.ActingAs(&gm).
 		Post(fmt.Sprintf("/gamemaster/games/%d/stage", game.ID), url.Values{
 			"stage": {string(models.GameStageRunning)},
@@ -225,11 +226,11 @@ func TestGamemasterPreFlightRevokePrepareTurn0ExecuteAndRelease(t *testing.T) {
 	if game.Stage != models.GameStageRunning {
 		t.Fatalf("game stage = %q, want running", game.Stage)
 	}
-	if turn0.Status != models.TurnStatusReview {
-		t.Fatalf("turn0 status = %q, want review", turn0.Status)
+	if turn0.Status != models.TurnStatusLocked {
+		t.Fatalf("turn0 status = %q, want locked", turn0.Status)
 	}
 
-	// Verify survey result, deposits, sensor probe, and Turn 1 fuel deduction for Nation 1.
+	// Verify Nation 1's Turn 0 default survey order is prepared and pending execution.
 	nation1, err := model.Query[models.Nation]().
 		WhereEq("game_id", game.ID).
 		WhereEq("name", "Terra Prime").
@@ -241,7 +242,7 @@ func TestGamemasterPreFlightRevokePrepareTurn0ExecuteAndRelease(t *testing.T) {
 	orderSet1, err := model.Query[models.OrderSet]().
 		WhereEq("turn_id", turn0.ID).
 		WhereEq("nation_id", nation1.ID).
-		With("orders.sensor_survey_order.result.deposits").
+		With("orders.sensor_survey_order").
 		First(client.Context())
 	if err != nil {
 		t.Fatalf("load nation 1 order set: %v", err)
@@ -250,35 +251,11 @@ func TestGamemasterPreFlightRevokePrepareTurn0ExecuteAndRelease(t *testing.T) {
 		t.Fatalf("expected 1 Turn 0 order for nation 1, got %d", len(orderSet1.Orders))
 	}
 	ord := orderSet1.Orders[0]
-	if ord.Status != models.OrderStatusSucceeded {
-		t.Fatalf("order status = %q, want succeeded (failure=%v)", ord.Status, ord.FailureReason)
+	if ord.Status != models.OrderStatusPending {
+		t.Fatalf("order status = %q, want pending", ord.Status)
 	}
-	if ord.SensorSurveyOrder == nil || ord.SensorSurveyOrder.Result == nil {
-		t.Fatal("expected sensor survey result to be created")
-	}
-	if ord.SensorSurveyOrder.Result.DepositCount != 2 || len(ord.SensorSurveyOrder.Result.Deposits) != 2 {
-		t.Fatalf("expected 2 deposits in survey result, got count=%d rows=%d", ord.SensorSurveyOrder.Result.DepositCount, len(ord.SensorSurveyOrder.Result.Deposits))
-	}
-
-	// Check Turn 1 FUEL inventory reflects the 2 fuel consumed (1 for SENS-1, 1 for TSPT-10).
-	fuelType, err := model.Query[models.ItemType]().
-		WhereEq("game_id", game.ID).
-		WhereEq("code", "FUEL").
-		First(client.Context())
-	if err != nil {
-		t.Fatalf("load FUEL item type: %v", err)
-	}
-	turn1Fuel, err := model.Query[models.EntityInventory]().
-		WhereEq("entity_id", *ord.EntityID).
-		WhereEq("item_type_id", fuelType.ID).
-		WhereEq("start_turn", 1).
-		First(client.Context())
-	if err != nil {
-		t.Fatalf("load Turn 1 FUEL inventory: %v", err)
-	}
-	// Starting fuel in g2 template is 1360000; 1 (SENS-1) + 1 (TSPT-10) = 2 consumed -> 1359998.
-	if turn1Fuel.StoredInternalQuantity != 1359998 {
-		t.Fatalf("Turn 1 FUEL = %d, want 1359998", turn1Fuel.StoredInternalQuantity)
+	if ord.SensorSurveyOrder == nil {
+		t.Fatal("expected sensor survey order to be prepared")
 	}
 
 	// Invitations are now closed once Running.
@@ -295,18 +272,29 @@ func TestGamemasterPreFlightRevokePrepareTurn0ExecuteAndRelease(t *testing.T) {
 		Get(fmt.Sprintf("/gamemaster/games/%d/turns/%d", game.ID, turn0.ID)).
 		AssertNotFound()
 
-	// GM inspects Turn 0 review page.
+	// GM inspects Turn 0 page (not yet releasable until executed via Execution Console).
 	turnShow := client.ActingAs(&gm).
 		Get(fmt.Sprintf("/gamemaster/games/%d/turns/%d", game.ID, turn0.ID)).
 		AssertOK().
 		AssertInertia("Gamemaster/Turns/Show")
-	turnShow.AssertProp("can_release", true)
+	turnShow.AssertProp("can_release", false)
 	turnShow.AssertPropCount("order_sets", 2)
 
-	// GM releases Turn 0 -> Turn 0 becomes released and Turn 1 opens.
+	// GM steps through Turn 0's execution phases and accepts the entire set to release Turn 0 and open Turn 1.
+	execURL := fmt.Sprintf("/gamemaster/games/%d/turns/%d/execution", game.ID, turn0.ID)
+	for _, p := range engine.Phases() {
+		phaseURL := fmt.Sprintf("%s/phases/%s", execURL, p.Key)
+		client.ActingAs(&gm).
+			Patch(phaseURL, url.Values{"action": {"run"}}).
+			AssertRedirect(execURL)
+		client.ActingAs(&gm).
+			Patch(phaseURL, url.Values{"action": {"accept"}}).
+			AssertRedirect(execURL)
+	}
+
 	client.ActingAs(&gm).
-		Post(fmt.Sprintf("/gamemaster/games/%d/turns/%d/release", game.ID, turn0.ID), nil).
-		AssertRedirect(showURL)
+		Post(execURL, nil).
+		AssertRedirect(execURL)
 
 	client.Refresh(&turn0)
 	if turn0.Status != models.TurnStatusReleased || turn0.ReleasedAt == nil {

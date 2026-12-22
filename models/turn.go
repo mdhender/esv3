@@ -31,8 +31,43 @@ type Turn struct {
 	CreatedAt  time.Time  `json:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at"`
 
-	Game      *Game      `json:"game,omitzero" model:"belongs_to"`
-	OrderSets []OrderSet `json:"order_sets,omitzero" model:"has_many"`
+	Game      *Game       `json:"game,omitzero" model:"belongs_to"`
+	OrderSets []OrderSet  `json:"order_sets,omitzero" model:"has_many"`
+	Phases    []TurnPhase `json:"phases,omitzero" model:"has_many"`
+}
+
+type TurnPhaseStatus string
+
+const (
+	TurnPhaseStatusPending  TurnPhaseStatus = "pending"
+	TurnPhaseStatusReview   TurnPhaseStatus = "review"
+	TurnPhaseStatusAccepted TurnPhaseStatus = "accepted"
+)
+
+type TurnPhaseAction string
+
+const (
+	TurnPhaseActionRun    TurnPhaseAction = "run"
+	TurnPhaseActionRerun  TurnPhaseAction = "rerun"
+	TurnPhaseActionAccept TurnPhaseAction = "accept"
+	TurnPhaseActionUnwind TurnPhaseAction = "unwind"
+)
+
+type TurnPhase struct {
+	model.Model
+
+	ID         int64           `json:"id"`
+	TurnID     int64           `json:"turn_id"`
+	PhaseKey   string          `json:"phase_key"`
+	Sequence   int             `json:"sequence"`
+	Status     TurnPhaseStatus `json:"status" db:",default"`
+	RunCount   int             `json:"run_count" db:",default"`
+	LastAction *string         `json:"last_action"`
+	ExecutedAt *time.Time      `json:"executed_at"`
+	CreatedAt  time.Time       `json:"created_at"`
+	UpdatedAt  time.Time       `json:"updated_at"`
+
+	Turn *Turn `json:"turn,omitzero" model:"belongs_to"`
 }
 
 func (t Turn) CanAcceptOrders() bool {

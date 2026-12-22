@@ -116,6 +116,25 @@ export interface Turn {
     updated_at: string;
 }
 
+export type TurnPhaseStatus = 'pending' | 'review' | 'accepted';
+
+export interface TurnPhaseSummary {
+    sequence: number;
+    key: string;
+    name: string;
+    description: string;
+    status: TurnPhaseStatus;
+    run_count: number;
+    last_action: string | null;
+    executed_at: string | null;
+    is_current: boolean;
+    can_run: boolean;
+    can_rerun: boolean;
+    can_review: boolean;
+    can_accept: boolean;
+    can_unwind: boolean;
+}
+
 export type OrderSetStatus = 'draft' | 'submitted';
 
 export type OrderKind = 'sensor_survey_planet' | 'naming' | 'broadcast';
