@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 
+	"app/actions"
 	"app/database/factories"
 	"app/models"
 	"app/tests"
@@ -288,4 +289,85 @@ func TestGamemasterCanAssignReassignAndEndNationAssignments(t *testing.T) {
 	if assignments[1].EndTurn == nil || *assignments[1].EndTurn != 5 {
 		t.Fatalf("expected assignment end_turn=5, got %v", assignments[1].EndTurn)
 	}
+}
+
+func TestGamemasterCanInspectSpeciesHomeSystem(t *testing.T) {
+	client := tests.New(t)
+	gm := client.Create(factories.User, func(u *models.User) { u.IsGamemaster = true })
+	otherGM := client.Create(factories.User, func(u *models.User) { u.IsGamemaster = true })
+	playerUser := client.Create(factories.User)
+	admin := client.Create(factories.User, func(u *models.User) { u.IsAdmin = true })
+
+	game := createManagedGame(t, client, &gm, "Species Inspection", models.GameStageAcceptingPlayers)
+	otherGame := createManagedGame(t, client, &gm, "Other Campaign", models.GameStageSetup)
+
+	stellium1, _, planet1 := createStarSystem(t, client, &game, 3, 4, 0)
+	_, _, planet2 := createStarSystem(t, client, &game, 6, 8, 0)
+	_, _, otherPlanet := createStarSystem(t, client, &otherGame, 1, 1, 1)
+
+	deposit := models.Deposit{
+		PlanetID:        planet1.ID,
+		OreType:         models.OreFuel,
+		Quality:         80,
+		InitialQuantity: 10000,
+	}
+	if err := model.Create(client.Context(), &deposit); err != nil {
+		t.Fatalf("create deposit: %v", err)
+	}
+
+	species1 := models.Species{GameID: game.ID, Number: 1, Name: "Terrans", HomePlanetID: planet1.ID}
+	if err := model.Create(client.Context(), &species1); err != nil {
+		t.Fatalf("create species 1: %v", err)
+	}
+	species2 := models.Species{GameID: game.ID, Number: 2, Name: "Valkyries", HomePlanetID: planet2.ID}
+	if err := model.Create(client.Context(), &species2); err != nil {
+		t.Fatalf("create species 2: %v", err)
+	}
+	otherSpecies := models.Species{GameID: otherGame.ID, Number: 1, Name: "Outsiders", HomePlanetID: otherPlanet.ID}
+	if err := model.Create(client.Context(), &otherSpecies); err != nil {
+		t.Fatalf("create other species: %v", err)
+	}
+
+	nation := models.Nation{
+		GameID:       game.ID,
+		SpeciesID:    species1.ID,
+		Number:       1,
+		Name:         "Sol Directorate",
+		HomePlanetID: planet1.ID,
+	}
+	if err := model.Create(client.Context(), &nation); err != nil {
+		t.Fatalf("create nation: %v", err)
+	}
+	player := enrollPlayer(t, client, &game, &playerUser, true)
+	assignment := models.NationAssignment{NationID: nation.ID, PlayerID: player.ID, StartTurn: 0}
+	if err := model.Create(client.Context(), &assignment); err != nil {
+		t.Fatalf("create assignment: %v", err)
+	}
+
+	showURL := fmt.Sprintf("/gamemaster/games/%d/species/%d", game.ID, species1.ID)
+
+	client.Get(showURL).AssertRedirect("/login")
+	client.ActingAs(&playerUser).Get(showURL).AssertForbidden()
+	client.ActingAs(&admin).Get(showURL).AssertForbidden()
+	client.ActingAs(&otherGM).Get(showURL).AssertNotFound()
+	client.ActingAs(&gm).Get(fmt.Sprintf("/gamemaster/games/%d/species/%d", game.ID, otherSpecies.ID)).AssertNotFound()
+
+	page := client.ActingAs(&gm).
+		Get(showURL).
+		AssertOK().
+		AssertInertia("Gamemaster/Species/Show")
+
+	page.AssertProp("species.id", species1.ID)
+	page.AssertProp("species.name", "Terrans")
+	page.AssertProp("home_stellium.id", stellium1.ID)
+	page.AssertProp("distance_from_origin", 5)
+	page.AssertPropCount("stars", 1)
+	page.AssertProp("stars.0.planets.0.id", planet1.ID)
+	page.AssertPropCount("stars.0.planets.0.deposits", 1)
+	page.AssertProp("stars.0.planets.0.deposits.0.ore_type", string(models.OreFuel))
+	page.AssertPropCount("nations", 1)
+	page.AssertProp("nations.0.name", "Sol Directorate")
+	page.AssertPropCount("neighbors", 1)
+	page.AssertPropCount("home_star_distances", 2)
+	page.AssertProp("max_players_per_species", actions.MaxPlayersPerSpecies)
 }

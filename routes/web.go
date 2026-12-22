@@ -91,6 +91,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 			route.Delete("/games/{game}/invitations/{invitation}", gameinvitations.Destroy).Name("games.invitations.destroy")
 
 			route.Post("/games/{game}/species", gamespecies.Store).Name("games.species.store")
+			route.Get("/games/{game}/species/{species}", gamespecies.Show).Name("games.species.show")
 			route.Patch("/games/{game}/species/{species}", gamespecies.Update).Name("games.species.update")
 			route.Delete("/games/{game}/species/{species}", gamespecies.Destroy).Name("games.species.destroy")
 

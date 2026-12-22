@@ -46,6 +46,83 @@ func (f *UpdateSpecies) Rules() validation.Rules {
 	)
 }
 
+func Show(r *web.Request) *web.Response {
+	game, err := model.FromRoute[models.Game](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	if err := auth.Authorize(r, models.ManageGame(&game)); err != nil {
+		return web.Fail(err)
+	}
+
+	species, err := model.FromRoute[models.Species](r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if species.GameID != game.ID {
+		return web.Abort(http.StatusNotFound)
+	}
+
+	game, err = model.Query[models.Game]().
+		WhereEq("id", game.ID).
+		With("default_nation_asset_template").
+		First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	species, err = model.Query[models.Species]().
+		WhereEq("id", species.ID).
+		With("home_planet.star.stellium", "nation_asset_template").
+		First(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	nations, err := model.Query[models.Nation]().
+		WhereEq("game_id", game.ID).
+		WhereEq("species_id", species.ID).
+		With("home_planet.star.stellium", "nation_asset_template", "assignments.player.user").
+		OrderBy("number").
+		OrderBy("id").
+		Get(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+
+	var homeStellium *models.Stellium
+	var distanceFromOrigin float64
+	stars := []actions.StelliumStarDetail{}
+	neighbors := []actions.StelliumNeighbor{}
+	homeStarDistances := []actions.HomeStarDistance{}
+
+	if species.HomePlanet != nil && species.HomePlanet.Star != nil && species.HomePlanet.Star.Stellium != nil {
+		detail, err := actions.BuildStelliumDetail(r, game.ID, *species.HomePlanet.Star.Stellium)
+		if err != nil {
+			return web.Fail(err)
+		}
+		st := detail.Stellium
+		homeStellium = &st
+		distanceFromOrigin = detail.DistanceFromOrigin
+		stars = detail.Stars
+		neighbors = detail.Neighbors
+		homeStarDistances = detail.HomeStarDistances
+	}
+
+	return inertia.Render("Gamemaster/Species/Show", inertia.Props{
+		"game":                    game,
+		"species":                 species,
+		"nations":                 nations,
+		"home_stellium":           homeStellium,
+		"distance_from_origin":    distanceFromOrigin,
+		"stars":                   stars,
+		"neighbors":               neighbors,
+		"home_star_distances":     homeStarDistances,
+		"max_players_per_species": actions.MaxPlayersPerSpecies,
+	})
+}
+
 func Store(r *web.Request) *web.Response {
 	game, err := model.FromRoute[models.Game](r)
 	if err != nil {

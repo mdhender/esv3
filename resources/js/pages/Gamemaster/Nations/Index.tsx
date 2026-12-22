@@ -158,12 +158,17 @@ export default function Index({
                                 >
                                     <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-2.5">
-                                            <span className="rounded-md border border-telemetry/35 bg-telemetry/10 px-2 py-0.5 font-mono text-xs font-semibold text-telemetry">
-                                                #{item.number}
-                                            </span>
-                                            <span className="font-display text-base font-semibold text-starlight">
-                                                {item.name}
-                                            </span>
+                                            <Link
+                                                href={`/gamemaster/games/${game.id}/species/${item.id}`}
+                                                className="group inline-flex items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-telemetry"
+                                            >
+                                                <span className="rounded-md border border-telemetry/35 bg-telemetry/10 px-2 py-0.5 font-mono text-xs font-semibold text-telemetry transition-colors group-hover:border-telemetry group-hover:bg-telemetry/20">
+                                                    #{item.number}
+                                                </span>
+                                                <span className="font-display text-base font-semibold text-starlight transition-colors group-hover:text-telemetry">
+                                                    {item.name}
+                                                </span>
+                                            </Link>
                                             <span className="rounded-full border border-nebula/25 bg-console px-2 py-0.5 font-mono text-[10px] text-nebula">
                                                 {count} / 25 {count === 1 ? 'Nation' : 'Nations'}
                                             </span>
@@ -553,9 +558,12 @@ export default function Index({
                                                     {nation.name}
                                                 </h3>
                                                 {nation.species && (
-                                                    <span className="rounded-full border border-telemetry/35 bg-telemetry/10 px-2.5 py-0.5 font-mono text-[11px] text-telemetry">
+                                                    <Link
+                                                        href={`/gamemaster/games/${game.id}/species/${nation.species.id}`}
+                                                        className="rounded-full border border-telemetry/35 bg-telemetry/10 px-2.5 py-0.5 font-mono text-[11px] text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/20"
+                                                    >
                                                         {nation.species.name}
-                                                    </span>
+                                                    </Link>
                                                 )}
                                                 {nation.nation_asset_template ? (
                                                     <span className="rounded-full border border-brass/35 bg-brass/10 px-2.5 py-0.5 font-mono text-[11px] text-brass-bright">
