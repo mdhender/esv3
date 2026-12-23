@@ -69,4 +69,5 @@ var All = []db.Migration{
 	{Name: "2026_12_22_130100_create_passive_survey_probe_planets_table", Run: createPassiveSurveyProbePlanetsTable},
 	{Name: "2026_12_22_130200_create_passive_survey_probe_entities_table", Run: createPassiveSurveyProbeEntitiesTable},
 	{Name: "2026_12_22_130300_create_turn_phase_events_table", Run: createTurnPhaseEventsTable},
+	{Name: "2026_12_22_204500_rename_population_increases_phase", Run: renamePopulationIncreasesPhase},
 }

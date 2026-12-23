@@ -234,16 +234,16 @@ func TestPassiveSurveyProbesPhaseExecutionReviewRerunAndUnwind(t *testing.T) {
 		return fmt.Sprintf("%s/phases/%s", execURL, key)
 	}
 
-	// Advance phases 1..8 so Phase 9 is current.
+	// Advance phases 1..11 so Phase 12 (Passive Survey Probes) is current.
 	for _, p := range engine.Phases() {
-		if p.Sequence >= 9 {
+		if p.Key == engine.PhasePassiveSurveyProbes {
 			break
 		}
 		client.ActingAs(&gm).Patch(phaseURL(p.Key), url.Values{"action": {"run"}}).AssertRedirect(execURL)
 		client.ActingAs(&gm).Patch(phaseURL(p.Key), url.Values{"action": {"accept"}}).AssertRedirect(execURL)
 	}
 
-	// Run Phase 9 (Passive Survey Probes).
+	// Run Phase 12 (Passive Survey Probes).
 	client.ActingAs(&gm).
 		Patch(phaseURL(engine.PhasePassiveSurveyProbes), url.Values{"action": {"run"}}).
 		AssertRedirect(execURL)
@@ -375,10 +375,10 @@ func TestPassiveSurveyProbesPhaseExecutionReviewRerunAndUnwind(t *testing.T) {
 		t.Fatalf("count phase events: %v", err)
 	}
 	if eventsCount == 0 {
-		t.Fatal("expected turn_phase_events to be recorded for Phase 9")
+		t.Fatal("expected turn_phase_events to be recorded for Phase 12")
 	}
 
-	// Rerun Phase 9: fuel must still be 9 (not double-deducted) and probe count still 7.
+	// Rerun Phase 12: fuel must still be 9 (not double-deducted) and probe count still 7.
 	client.ActingAs(&gm).
 		Patch(phaseURL(engine.PhasePassiveSurveyProbes), url.Values{
 			"action":    {"rerun"},
@@ -398,7 +398,7 @@ func TestPassiveSurveyProbesPhaseExecutionReviewRerunAndUnwind(t *testing.T) {
 		t.Fatalf("expected 9 fuel after rerun (no double deduction), got %d", fuelInvAfterRerun.StoredInternalQuantity)
 	}
 
-	// Accept Phase 9, then unwind Phase 9 directly -> fuel row at Turn 1 removed, reports & passive probes deleted, targeted probe preserved.
+	// Accept Phase 12, then unwind Phase 12 directly -> fuel row at Turn 1 removed, reports & passive probes deleted, targeted probe preserved.
 	client.ActingAs(&gm).
 		Patch(phaseURL(engine.PhasePassiveSurveyProbes), url.Values{"action": {"accept"}}).
 		AssertRedirect(execURL)
@@ -452,7 +452,7 @@ func TestPassiveSurveyProbesPhaseExecutionReviewRerunAndUnwind(t *testing.T) {
 		t.Fatal("expected targeted probe to be preserved when unwinding passive survey probes")
 	}
 
-	// Re-run and accept Phase 9, then unwind the entire turn -> verifies full-turn unwind also cleans up Phase 9.
+	// Re-run and accept Phase 12, then unwind the entire turn -> verifies full-turn unwind also cleans up Phase 12.
 	client.ActingAs(&gm).Patch(phaseURL(engine.PhasePassiveSurveyProbes), url.Values{"action": {"run"}}).AssertRedirect(execURL)
 	client.ActingAs(&gm).Patch(phaseURL(engine.PhasePassiveSurveyProbes), url.Values{"action": {"accept"}}).AssertRedirect(execURL)
 	client.ActingAs(&gm).Delete(execURL).AssertRedirect(execURL)
@@ -538,18 +538,18 @@ func TestPhaseLedgerFractionalSensorFuelAcrossPhasesAndUnwind(t *testing.T) {
 		t.Fatalf("create turn 1: %v", err)
 	}
 
-	// Phase 9 draws SENS-10 (10/20): allocates 1 whole fuel unit, leaves 10/20 reserve.
-	p9 := actions.NewPhaseLedger(&game, &turn1, engine.PhasePassiveSurveyProbes)
-	needed, deducted, ok, err := p9.ConsumeSensorFuel(ctx, ship.ID, itemTypes["FUEL"].ID, 10)
+	// Phase 12 draws SENS-10 (10/20): allocates 1 whole fuel unit, leaves 10/20 reserve.
+	p12 := actions.NewPhaseLedger(&game, &turn1, engine.PhasePassiveSurveyProbes)
+	needed, deducted, ok, err := p12.ConsumeSensorFuel(ctx, ship.ID, itemTypes["FUEL"].ID, 10)
 	if err != nil || !ok || needed != 1 || deducted != 1 {
-		t.Fatalf("phase 9 sensor fuel: needed=%d deducted=%d ok=%v err=%v", needed, deducted, ok, err)
+		t.Fatalf("phase 12 sensor fuel: needed=%d deducted=%d ok=%v err=%v", needed, deducted, ok, err)
 	}
 
-	// Phase 10 draws SENS-10 (10/20): covered entirely by the 10/20 reserve (0 whole fuel deducted).
-	p10 := actions.NewPhaseLedger(&game, &turn1, engine.PhaseSurvey)
-	needed, deducted, ok, err = p10.ConsumeSensorFuel(ctx, ship.ID, itemTypes["FUEL"].ID, 10)
+	// Phase 13 draws SENS-10 (10/20): covered entirely by the 10/20 reserve (0 whole fuel deducted).
+	p13 := actions.NewPhaseLedger(&game, &turn1, engine.PhaseSurvey)
+	needed, deducted, ok, err = p13.ConsumeSensorFuel(ctx, ship.ID, itemTypes["FUEL"].ID, 10)
 	if err != nil || !ok || needed != 0 || deducted != 0 {
-		t.Fatalf("phase 10 sensor fuel: needed=%d deducted=%d ok=%v err=%v", needed, deducted, ok, err)
+		t.Fatalf("phase 13 sensor fuel: needed=%d deducted=%d ok=%v err=%v", needed, deducted, ok, err)
 	}
 
 	reserve, err := actions.EntitySensorFuelReserveTwentieths(ctx, turn1.ID, ship.ID)
@@ -557,13 +557,13 @@ func TestPhaseLedgerFractionalSensorFuelAcrossPhasesAndUnwind(t *testing.T) {
 		t.Fatalf("expected 0/20 reserve after two SENS-10 uses, got %d/20 (err=%v)", reserve, err)
 	}
 
-	// Unwind Phase 10 only: reserve returns to 10/20, Turn 1 fuel remains 4.
+	// Unwind Phase 13 only: reserve returns to 10/20, Turn 1 fuel remains 4.
 	if err := actions.UnwindPhaseEvents(ctx, &turn1, engine.PhaseSurvey); err != nil {
-		t.Fatalf("unwind phase 10: %v", err)
+		t.Fatalf("unwind phase 13: %v", err)
 	}
 	reserve, err = actions.EntitySensorFuelReserveTwentieths(ctx, turn1.ID, ship.ID)
 	if err != nil || reserve != 10 {
-		t.Fatalf("expected 10/20 reserve after unwinding phase 10, got %d/20 (err=%v)", reserve, err)
+		t.Fatalf("expected 10/20 reserve after unwinding phase 13, got %d/20 (err=%v)", reserve, err)
 	}
 
 	inv, err := model.Query[models.EntityInventory]().
@@ -572,16 +572,16 @@ func TestPhaseLedgerFractionalSensorFuelAcrossPhasesAndUnwind(t *testing.T) {
 		WhereEq("start_turn", 1).
 		First(ctx)
 	if err != nil || inv.StoredInternalQuantity != 4 {
-		t.Fatalf("expected 4 fuel at turn 1 after unwinding phase 10, got %d (err=%v)", inv.StoredInternalQuantity, err)
+		t.Fatalf("expected 4 fuel at turn 1 after unwinding phase 13, got %d (err=%v)", inv.StoredInternalQuantity, err)
 	}
 
-	// Unwind Phase 9: reserve returns to 0/20 and Turn 1 fuel row is removed.
+	// Unwind Phase 12: reserve returns to 0/20 and Turn 1 fuel row is removed.
 	if err := actions.UnwindPhaseEvents(ctx, &turn1, engine.PhasePassiveSurveyProbes); err != nil {
-		t.Fatalf("unwind phase 9: %v", err)
+		t.Fatalf("unwind phase 12: %v", err)
 	}
 	reserve, err = actions.EntitySensorFuelReserveTwentieths(ctx, turn1.ID, ship.ID)
 	if err != nil || reserve != 0 {
-		t.Fatalf("expected 0/20 reserve after unwinding phase 9, got %d/20 (err=%v)", reserve, err)
+		t.Fatalf("expected 0/20 reserve after unwinding phase 12, got %d/20 (err=%v)", reserve, err)
 	}
 	exists, err := model.Query[models.EntityInventory]().
 		WhereEq("entity_id", ship.ID).
@@ -589,6 +589,6 @@ func TestPhaseLedgerFractionalSensorFuelAcrossPhasesAndUnwind(t *testing.T) {
 		WhereEq("start_turn", 1).
 		Exists(ctx)
 	if err != nil || exists {
-		t.Fatalf("expected turn 1 fuel row deleted after unwinding phase 9, exists=%v err=%v", exists, err)
+		t.Fatalf("expected turn 1 fuel row deleted after unwinding phase 12, exists=%v err=%v", exists, err)
 	}
 }

@@ -275,6 +275,29 @@ export interface SensorSurveyOrder {
     result?: SensorSurveyResult | null;
 }
 
+export interface NamingResult {
+    id: number;
+    naming_order_id: number;
+    previous_name: string | null;
+    new_name: string;
+}
+
+export interface NamingOrder {
+    id: number;
+    order_id: number;
+    target_kind: string;
+    name: string;
+    result?: NamingResult | null;
+}
+
+export interface BroadcastOrder {
+    id: number;
+    order_id: number;
+    sensor_tech_level: number | null;
+    sensor_fuel_allocated: number;
+    message: string;
+}
+
 export interface Order {
     id: number;
     order_set_id: number;
@@ -285,6 +308,8 @@ export interface Order {
     failure_reason: string | null;
     entity?: Entity | null;
     sensor_survey_order?: SensorSurveyOrder | null;
+    naming_order?: NamingOrder | null;
+    broadcast_order?: BroadcastOrder | null;
 }
 
 export interface OrderSet {
@@ -564,6 +589,98 @@ export interface AdminGameFilterCounts extends GameStageCounts {
 
 export interface AdminGameSummary extends Game {
     active_gamemasters_count: number;
+}
+
+export interface PlayerTurnLocationView {
+    stellium_id: number;
+    stellium_x: number;
+    stellium_y: number;
+    stellium_z: number;
+    star_id: number;
+    star_sequence: number;
+    planet_id: number;
+    planet_orbit: number;
+    habitability: number;
+    classification: string | null;
+}
+
+export interface PlayerTurnPopulationView {
+    pop_type: string;
+    quantity: number;
+}
+
+export interface PlayerTurnInventoryView {
+    code: string;
+    name: string;
+    tech_level: number;
+    assembled_quantity: number;
+    stored_internal_quantity: number;
+    stored_external_quantity: number;
+}
+
+export interface PlayerTurnFarmingUnitView {
+    tech_level: number;
+    quantity: number;
+}
+
+export interface PlayerTurnFarmingGroupView {
+    number: number;
+    units: PlayerTurnFarmingUnitView[];
+}
+
+export interface PlayerTurnEntityView {
+    id: number;
+    name: string;
+    kind: string;
+    tech_level: number;
+    ring: number;
+    location: PlayerTurnLocationView | null;
+    populations: PlayerTurnPopulationView[];
+    inventories: PlayerTurnInventoryView[];
+    farming_groups: PlayerTurnFarmingGroupView[];
+}
+
+export interface PlayerTurnBroadcastView {
+    id: number;
+    sender_nation_id: number;
+    sender_nation_name: string;
+    sender_entity_id: number;
+    sender_entity_name: string;
+    recipient_entity_id: number;
+    recipient_entity_name: string;
+    stellium_x: number;
+    stellium_y: number;
+    stellium_z: number;
+    star_sequence: number;
+    message: string;
+}
+
+export interface PlayerNationTurnSummary {
+    entities_count: number;
+    ships_count: number;
+    colonies_count: number;
+    total_population: number;
+    farming_groups_count: number;
+    orders_count: number;
+    passive_probes_count: number;
+    broadcasts_count: number;
+}
+
+export interface PlayerNationTurnReport {
+    nation_id: number;
+    nation_number: number;
+    nation_name: string;
+    species_name: string;
+    home_planet: PlayerTurnLocationView | null;
+    summary: PlayerNationTurnSummary;
+    entities: PlayerTurnEntityView[];
+    order_set: OrderSet | null;
+    passive_survey_probes: PassiveSurveyProbeReportView[];
+    broadcasts: PlayerTurnBroadcastView[];
+}
+
+export interface PlayerTurnReport {
+    nations: PlayerNationTurnReport[];
 }
 
 export interface SharedProps {

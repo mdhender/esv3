@@ -35,6 +35,7 @@ import (
 	"app/handlers/playergamepreferences"
 	"app/handlers/playergames"
 	"app/handlers/playerinvitations"
+	"app/handlers/playerturns"
 	"app/handlers/sessions"
 	"app/handlers/templates"
 	"app/handlers/welcome"
@@ -69,6 +70,7 @@ func Web(route *routing.Router, cfg *config.Config) {
 
 		route.Get("/games", playergames.Index).Name("games.index")
 		route.Get("/games/{game}", playergames.Show).Name("games.show")
+		route.Get("/games/{game}/turns/{turn}", playerturns.Show).Name("games.turns.show")
 		route.Patch("/games/{game}/preferences", playergamepreferences.Update).Name("games.preferences.update")
 		route.Patch("/game-invitations/{invitation}", playerinvitations.Update).Name("game-invitations.update")
 

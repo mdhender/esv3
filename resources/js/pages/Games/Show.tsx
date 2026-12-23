@@ -206,14 +206,25 @@ export default function Show({ game, player, gamemasters, assignments, turns, or
                                 return (
                                     <li key={turn.id} className="px-4 py-4">
                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                            <span className="font-display text-base font-semibold text-starlight">
-                                                Turn {turn.number}
-                                            </span>
-                                            <span
-                                                className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${statusMeta.className}`}
-                                            >
-                                                {statusMeta.label}
-                                            </span>
+                                            <div className="flex flex-wrap items-center gap-2.5">
+                                                <span className="font-display text-base font-semibold text-starlight">
+                                                    Turn {turn.number}
+                                                </span>
+                                                <span
+                                                    className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${statusMeta.className}`}
+                                                >
+                                                    {statusMeta.label}
+                                                </span>
+                                            </div>
+
+                                            {turn.status === 'released' && (
+                                                <Link
+                                                    href={`/games/${game.id}/turns/${turn.id}`}
+                                                    className="rounded-lg border border-telemetry/50 bg-telemetry/15 px-3 py-1 font-mono text-xs font-medium text-telemetry transition-colors hover:border-telemetry hover:bg-telemetry/25"
+                                                >
+                                                    View Report →
+                                                </Link>
+                                            )}
                                         </div>
 
                                         {turn.due_at && (
