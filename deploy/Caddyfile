@@ -1,0 +1,10 @@
+# Append to /etc/caddy/Caddyfile on the droplet, after the other sites; don't
+# replace that file or change those sites, which belong to other applications.
+# Caddy gets the certificate itself, so ports 80 and 443 must be open to the
+# world.
+#
+# Epimethean Skies (esv3.service). The port must match SERVER_PORT in /opt/esv3/.env
+esv3.pbbgaming.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:18445
+}
