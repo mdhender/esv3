@@ -388,13 +388,18 @@ function NationReportBody({
                                                     </p>
                                                     <ul className="mt-2 space-y-1 font-mono text-xs text-nebula">
                                                         {entity.farming_groups.map((fg) => (
-                                                            <li key={fg.number}>
+                                                            <li key={fg.id}>
                                                                 Group #{fg.number}:{' '}
                                                                 <span className="text-starlight">
-                                                                    {fg.units
-                                                                        .map((u) => `${u.quantity}× TL${u.tech_level}`)
-                                                                        .join(', ') || 'Empty'}
+                                                                    {fg.quantity_available.toLocaleString()}× FARM-
+                                                                    {fg.tech_level}
                                                                 </span>
+                                                                {fg.quantity_idle > 0 && (
+                                                                    <span className="ml-1.5 text-amber-300">
+                                                                        ({fg.quantity_idle.toLocaleString()} idle /{' '}
+                                                                        {fg.quantity.toLocaleString()} total)
+                                                                    </span>
+                                                                )}
                                                             </li>
                                                         ))}
                                                     </ul>
@@ -597,6 +602,70 @@ function NationReportBody({
                             })}
                         </div>
                     )}
+                </section>
+            )}
+
+            {(activeSection === 'overview' || activeSection === 'assets') && nation.farming_production.length > 0 && (
+                <section className="rounded-2xl border border-nebula/20 bg-console p-6 sm:p-7">
+                    <p className="font-mono text-xs tracking-wider text-emerald-300">PRODUCTION // FARMING GROUPS</p>
+                    <h3 className="mt-1.5 font-display text-xl font-semibold text-starlight">
+                        Farming Production ({nation.farming_production.length})
+                    </h3>
+                    <p className="mt-1 text-sm text-nebula">
+                        Food harvested, resources consumed, and storage overflow during Turn {turnNumber}.
+                    </p>
+
+                    <div className="mt-4 overflow-x-auto rounded-xl border border-nebula/20 bg-void/60">
+                        <table className="w-full text-left font-mono text-xs">
+                            <thead>
+                                <tr className="border-b border-nebula/15 text-nebula">
+                                    <th className="px-4 py-2.5">Group</th>
+                                    <th className="px-4 py-2.5">Entity</th>
+                                    <th className="px-4 py-2.5 text-right">Active / Avail</th>
+                                    <th className="px-4 py-2.5 text-right">Fuel</th>
+                                    <th className="px-4 py-2.5 text-right">Labor / Mgmt</th>
+                                    <th className="px-4 py-2.5 text-right">Produced</th>
+                                    <th className="px-4 py-2.5 text-right">Stored</th>
+                                    <th className="px-4 py-2.5 text-right">Wasted</th>
+                                    <th className="px-4 py-2.5">Notes</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-nebula/10 text-starlight/90">
+                                {nation.farming_production.map((fp) => (
+                                    <tr key={fp.id}>
+                                        <td className="px-4 py-2.5 whitespace-nowrap">
+                                            #{fp.farming_group_id}{' '}
+                                            <span className="text-emerald-300">FARM-{fp.tech_level}</span>
+                                        </td>
+                                        <td className="px-4 py-2.5">{fp.entity_name}</td>
+                                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                                            {fp.quantity_active.toLocaleString()} /{' '}
+                                            {fp.quantity_available.toLocaleString()}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                                            {(fp.fuel_twentieths / 20).toLocaleString(undefined, {
+                                                maximumFractionDigits: 2,
+                                            })}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                                            {fp.labor_consumed.toLocaleString()} /{' '}
+                                            {fp.management_consumed.toLocaleString()}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                                            {fp.food_produced.toLocaleString()}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right whitespace-nowrap text-emerald-300">
+                                            {fp.food_stored.toLocaleString()}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-right whitespace-nowrap text-amber-300">
+                                            {fp.food_wasted.toLocaleString()}
+                                        </td>
+                                        <td className="px-4 py-2.5 text-nebula">{fp.note ?? '—'}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </section>
             )}
 

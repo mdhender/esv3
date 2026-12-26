@@ -82,12 +82,12 @@ func TestPlayerTurnReportAccessControlAndScoping(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("create colony inv: %v", err)
 	}
-	fg := models.FarmingGroup{EntityID: colony.ID, StartTurn: 0, Number: 1}
+	fg := models.FarmingGroup{EntityID: colony.ID, StartTurn: 0, TechLevel: 1}
 	if err := model.Create(ctx, &fg); err != nil {
 		t.Fatalf("create farming group: %v", err)
 	}
-	if err := model.Create(ctx, &models.FarmingGroupUnit{FarmingGroupID: fg.ID, TechLevel: 1, Quantity: 10}); err != nil {
-		t.Fatalf("create farming group unit: %v", err)
+	if err := model.Create(ctx, &models.FarmingGroupState{FarmingGroupID: fg.ID, StartTurn: 0, Quantity: 10, QuantityIdle: 2}); err != nil {
+		t.Fatalf("create farming group state: %v", err)
 	}
 
 	// Nation 2 ship (must NOT appear in player 1's report).

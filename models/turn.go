@@ -79,6 +79,9 @@ const (
 	TurnPhaseEventOrderStatusChange      TurnPhaseEventKind = "order_status_change"
 	TurnPhaseEventRecordCreated          TurnPhaseEventKind = "record_created"
 	TurnPhaseEventSensorFuelReserveDelta TurnPhaseEventKind = "sensor_fuel_reserve_delta"
+	TurnPhaseEventFuelReserveDelta       TurnPhaseEventKind = "fuel_reserve_delta"
+	TurnPhaseEventLaborPoolDelta         TurnPhaseEventKind = "labor_pool_delta"
+	TurnPhaseEventManagementPoolDelta    TurnPhaseEventKind = "management_pool_delta"
 )
 
 type TurnPhaseEvent struct {

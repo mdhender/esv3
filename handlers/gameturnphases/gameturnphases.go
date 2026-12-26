@@ -72,6 +72,14 @@ func Show(r *web.Request) *web.Response {
 		"phase": phase,
 	}
 
+	if phaseKey == engine.PhaseFarmingProduction {
+		review, err := actions.LoadFarmingProductionReview(r, &game, &turn)
+		if err != nil {
+			return web.Fail(err)
+		}
+		props["farming_production"] = review
+	}
+
 	if phaseKey == engine.PhasePassiveSurveyProbes {
 		review, err := actions.LoadPassiveSurveyProbesReview(r, &game, &turn)
 		if err != nil {

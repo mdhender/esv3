@@ -148,23 +148,72 @@ type FarmingGroup struct {
 	ID        int64     `json:"id"`
 	EntityID  int64     `json:"entity_id"`
 	StartTurn int64     `json:"start_turn"`
-	Number    int64     `json:"number"`
+	TechLevel int64     `json:"tech_level"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
-	Entity *Entity            `json:"entity,omitzero" model:"belongs_to"`
-	Units  []FarmingGroupUnit `json:"units,omitzero" model:"has_many"`
+	Entity *Entity             `json:"entity,omitzero" model:"belongs_to"`
+	States []FarmingGroupState `json:"states,omitzero" model:"has_many"`
 }
 
-type FarmingGroupUnit struct {
+// Number returns the group's stable identifier and seniority rank (lower ID = higher seniority).
+func (g FarmingGroup) Number() int64 {
+	return g.ID
+}
+
+type FarmingGroupState struct {
 	model.Model
 
 	ID             int64     `json:"id"`
 	FarmingGroupID int64     `json:"farming_group_id"`
-	TechLevel      int64     `json:"tech_level"`
+	StartTurn      int64     `json:"start_turn"`
 	Quantity       int64     `json:"quantity"`
+	QuantityIdle   int64     `json:"quantity_idle" db:",default"`
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 
 	FarmingGroup *FarmingGroup `json:"farming_group,omitzero" model:"belongs_to"`
+}
+
+func (s FarmingGroupState) QuantityAvailable() int64 {
+	if s.Quantity <= s.QuantityIdle {
+		return 0
+	}
+	return s.Quantity - s.QuantityIdle
+}
+
+type FarmingProductionResult struct {
+	model.Model
+
+	ID                 int64     `json:"id"`
+	GameID             int64     `json:"game_id"`
+	TurnID             int64     `json:"turn_id"`
+	TurnNumber         int64     `json:"turn_number"`
+	NationID           int64     `json:"nation_id"`
+	EntityID           int64     `json:"entity_id"`
+	FarmingGroupID     int64     `json:"farming_group_id"`
+	PlanetID           int64     `json:"planet_id"`
+	PlanetOrbit        int64     `json:"planet_orbit"`
+	TechLevel          int64     `json:"tech_level"`
+	Quantity           int64     `json:"quantity"`
+	QuantityIdle       int64     `json:"quantity_idle"`
+	QuantityAvailable  int64     `json:"quantity_available"`
+	QuantityActive     int64     `json:"quantity_active"`
+	FuelTwentieths     int64     `json:"fuel_twentieths"`
+	WholeFuelDeducted  int64     `json:"whole_fuel_deducted"`
+	LaborConsumed      int64     `json:"labor_consumed"`
+	ManagementConsumed int64     `json:"management_consumed"`
+	FoodProduced       int64     `json:"food_produced"`
+	FoodStored         int64     `json:"food_stored"`
+	FoodWasted         int64     `json:"food_wasted"`
+	Note               *string   `json:"note"`
+	CreatedAt          time.Time `json:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at"`
+
+	Game         *Game         `json:"game,omitzero" model:"belongs_to"`
+	Turn         *Turn         `json:"turn,omitzero" model:"belongs_to"`
+	Nation       *Nation       `json:"nation,omitzero" model:"belongs_to"`
+	Entity       *Entity       `json:"entity,omitzero" model:"belongs_to"`
+	FarmingGroup *FarmingGroup `json:"farming_group,omitzero" model:"belongs_to"`
+	Planet       *Planet       `json:"planet,omitzero" model:"belongs_to"`
 }

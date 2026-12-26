@@ -35,6 +35,23 @@ type sensorFuelReserveDeltaPayload struct {
 	WholeFuelAllocated int64 `json:"whole_fuel_allocated"`
 }
 
+type fuelReserveDeltaPayload struct {
+	DeltaTwentieths        int64  `json:"delta_twentieths"`
+	FuelTwentiethsConsumed int64  `json:"fuel_twentieths_consumed"`
+	WholeFuelAllocated     int64  `json:"whole_fuel_allocated"`
+	Reason                 string `json:"reason,omitempty"`
+}
+
+type laborPoolDeltaPayload struct {
+	Delta  int64  `json:"delta"`
+	Reason string `json:"reason,omitempty"`
+}
+
+type managementPoolDeltaPayload struct {
+	Delta  int64  `json:"delta"`
+	Reason string `json:"reason,omitempty"`
+}
+
 // PhaseLedger records ordered state mutations for a single turn phase so any
 // phase can be unwound cleanly in reverse order.
 type PhaseLedger struct {
@@ -142,28 +159,29 @@ func (l *PhaseLedger) AdjustInventory(
 	})
 }
 
-// ConsumeSensorFuel draws TL/20 fuel from the entity's turn sensor fuel reserve
-// first, allocating only the whole fuel units needed from FUEL inventory and
-// banking the fractional remainder for later sensor uses in the same turn.
-func (l *PhaseLedger) ConsumeSensorFuel(
+// ConsumeFuelTwentieths draws neededTwentieths of fuel (1 FUEL = 20 twentieths)
+// from the entity's unified turn fuel reserve first, allocating only the whole
+// fuel units needed from FUEL inventory (internal first, then external) and
+// banking the fractional remainder for later uses in the same turn.
+func (l *PhaseLedger) ConsumeFuelTwentieths(
 	ctx context.Context,
 	entityID int64,
 	fuelItemTypeID int64,
-	sensorTL int64,
+	neededTwentieths int64,
+	reason string,
 ) (wholeFuelNeeded int64, wholeFuelDeducted int64, ok bool, err error) {
-	if sensorTL <= 0 {
+	if neededTwentieths <= 0 {
 		return 0, 0, true, nil
 	}
 
-	reserve, err := EntitySensorFuelReserveTwentieths(ctx, l.Turn.ID, entityID)
+	reserve, err := EntityFuelReserveTwentieths(ctx, l.Turn.ID, entityID)
 	if err != nil {
 		return 0, 0, false, err
 	}
 
-	needed := sensorTL
-	if reserve < needed {
-		deficit := needed - reserve
-		wholeFuelNeeded = (deficit + engine.SensorFuelDivisor - 1) / engine.SensorFuelDivisor
+	if reserve < neededTwentieths {
+		deficit := neededTwentieths - reserve
+		wholeFuelNeeded = (deficit + engine.FuelReserveDivisor - 1) / engine.FuelReserveDivisor
 	}
 
 	var deductInternal, deductExternal int64
@@ -200,17 +218,53 @@ func (l *PhaseLedger) ConsumeSensorFuel(
 		}
 	}
 
-	deltaTwentieths := wholeFuelNeeded*engine.SensorFuelDivisor - needed
+	deltaTwentieths := wholeFuelNeeded*engine.FuelReserveDivisor - neededTwentieths
 	eid := entityID
-	if err := l.appendEvent(ctx, models.TurnPhaseEventSensorFuelReserveDelta, &eid, sensorFuelReserveDeltaPayload{
-		DeltaTwentieths:    deltaTwentieths,
-		SensorTechLevel:    sensorTL,
-		WholeFuelAllocated: wholeFuelNeeded,
+	if err := l.appendEvent(ctx, models.TurnPhaseEventFuelReserveDelta, &eid, fuelReserveDeltaPayload{
+		DeltaTwentieths:        deltaTwentieths,
+		FuelTwentiethsConsumed: neededTwentieths,
+		WholeFuelAllocated:     wholeFuelNeeded,
+		Reason:                 reason,
 	}); err != nil {
 		return 0, 0, false, err
 	}
 
 	return wholeFuelNeeded, wholeFuelNeeded, true, nil
+}
+
+// ConsumeSensorFuel draws TL/20 fuel from the entity's unified turn fuel reserve.
+func (l *PhaseLedger) ConsumeSensorFuel(
+	ctx context.Context,
+	entityID int64,
+	fuelItemTypeID int64,
+	sensorTL int64,
+) (wholeFuelNeeded int64, wholeFuelDeducted int64, ok bool, err error) {
+	if sensorTL <= 0 {
+		return 0, 0, true, nil
+	}
+	return l.ConsumeFuelTwentieths(ctx, entityID, fuelItemTypeID, sensorTL, fmt.Sprintf("sensor_tl_%d", sensorTL))
+}
+
+func (l *PhaseLedger) ConsumeLabor(ctx context.Context, entityID int64, amount int64, reason string) error {
+	if amount <= 0 {
+		return nil
+	}
+	eid := entityID
+	return l.appendEvent(ctx, models.TurnPhaseEventLaborPoolDelta, &eid, laborPoolDeltaPayload{
+		Delta:  -amount,
+		Reason: reason,
+	})
+}
+
+func (l *PhaseLedger) ConsumeManagement(ctx context.Context, entityID int64, amount int64, reason string) error {
+	if amount <= 0 {
+		return nil
+	}
+	eid := entityID
+	return l.appendEvent(ctx, models.TurnPhaseEventManagementPoolDelta, &eid, managementPoolDeltaPayload{
+		Delta:  -amount,
+		Reason: reason,
+	})
 }
 
 func (l *PhaseLedger) RecordCreated(ctx context.Context, table string, recordID int64, entityID *int64) error {
@@ -241,27 +295,104 @@ func (l *PhaseLedger) appendEvent(ctx context.Context, kind models.TurnPhaseEven
 	return nil
 }
 
-func EntitySensorFuelReserveTwentieths(ctx context.Context, turnID, entityID int64) (int64, error) {
+func EntityFuelReserveTwentieths(ctx context.Context, turnID, entityID int64) (int64, error) {
 	events, err := model.Query[models.TurnPhaseEvent]().
 		WhereEq("turn_id", turnID).
 		WhereEq("entity_id", entityID).
-		WhereEq("kind", models.TurnPhaseEventSensorFuelReserveDelta).
+		WhereIn("kind", []models.TurnPhaseEventKind{
+			models.TurnPhaseEventFuelReserveDelta,
+			models.TurnPhaseEventSensorFuelReserveDelta,
+		}).
 		OrderBy("id").
 		Get(ctx)
 	if err != nil {
-		return 0, fmt.Errorf("load sensor fuel reserve events: %w", err)
+		return 0, fmt.Errorf("load fuel reserve events: %w", err)
 	}
 
 	var reserve int64
 	for _, ev := range events {
-		var p sensorFuelReserveDeltaPayload
+		var p fuelReserveDeltaPayload
 		if err := json.Unmarshal([]byte(ev.Payload), &p); err != nil {
-			return 0, fmt.Errorf("unmarshal sensor fuel reserve event %d: %w", ev.ID, err)
+			return 0, fmt.Errorf("unmarshal fuel reserve event %d: %w", ev.ID, err)
 		}
 		reserve += p.DeltaTwentieths
 	}
 
 	return reserve, nil
+}
+
+func EntitySensorFuelReserveTwentieths(ctx context.Context, turnID, entityID int64) (int64, error) {
+	return EntityFuelReserveTwentieths(ctx, turnID, entityID)
+}
+
+func EntityAvailableFuelTwentieths(ctx context.Context, turn *models.Turn, entityID, fuelItemTypeID int64) (int64, error) {
+	reserve, err := EntityFuelReserveTwentieths(ctx, turn.ID, entityID)
+	if err != nil {
+		return 0, err
+	}
+
+	fuelInv, err := model.Query[models.EntityInventory]().
+		WhereEq("entity_id", entityID).
+		WhereEq("item_type_id", fuelItemTypeID).
+		WhereEq("tech_level", 0).
+		WhereLe("start_turn", turn.Number).
+		OrderByDesc("start_turn").
+		OrderByDesc("id").
+		First(ctx)
+	if err != nil {
+		var notFound *db.NotFoundError
+		if errors.As(err, &notFound) {
+			return reserve, nil
+		}
+		return 0, fmt.Errorf("load fuel inventory: %w", err)
+	}
+
+	wholeFuel := fuelInv.StoredInternalQuantity + fuelInv.StoredExternalQuantity
+	return reserve + wholeFuel*engine.FuelReserveDivisor, nil
+}
+
+func EntityLaborPoolDelta(ctx context.Context, turnID, entityID int64) (int64, error) {
+	events, err := model.Query[models.TurnPhaseEvent]().
+		WhereEq("turn_id", turnID).
+		WhereEq("entity_id", entityID).
+		WhereEq("kind", models.TurnPhaseEventLaborPoolDelta).
+		OrderBy("id").
+		Get(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("load labor pool events: %w", err)
+	}
+
+	var total int64
+	for _, ev := range events {
+		var p laborPoolDeltaPayload
+		if err := json.Unmarshal([]byte(ev.Payload), &p); err != nil {
+			return 0, fmt.Errorf("unmarshal labor pool event %d: %w", ev.ID, err)
+		}
+		total += p.Delta
+	}
+	return total, nil
+}
+
+func EntityManagementPoolDelta(ctx context.Context, turnID, entityID int64) (int64, error) {
+	events, err := model.Query[models.TurnPhaseEvent]().
+		WhereEq("turn_id", turnID).
+		WhereEq("entity_id", entityID).
+		WhereEq("kind", models.TurnPhaseEventManagementPoolDelta).
+		OrderBy("id").
+		Get(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("load management pool events: %w", err)
+	}
+
+	var total int64
+	for _, ev := range events {
+		var p managementPoolDeltaPayload
+		if err := json.Unmarshal([]byte(ev.Payload), &p); err != nil {
+			return 0, fmt.Errorf("unmarshal management pool event %d: %w", ev.ID, err)
+		}
+		total += p.Delta
+	}
+	return total, nil
 }
 
 func CountTurnPhaseEvents(ctx context.Context, turnID int64, phaseKey engine.PhaseKey) (int64, error) {
@@ -334,8 +465,11 @@ func UnwindPhaseEvents(ctx context.Context, turn *models.Turn, phaseKey engine.P
 				return err
 			}
 
-		case models.TurnPhaseEventSensorFuelReserveDelta:
-			// Removing the event row itself restores the entity's turn reserve.
+		case models.TurnPhaseEventSensorFuelReserveDelta,
+			models.TurnPhaseEventFuelReserveDelta,
+			models.TurnPhaseEventLaborPoolDelta,
+			models.TurnPhaseEventManagementPoolDelta:
+			// Removing the event row itself restores the entity's turn pool/reserve.
 		}
 	}
 
@@ -356,6 +490,9 @@ func deleteCreatedPhaseRecord(ctx context.Context, table string, recordID int64)
 		return err
 	case "passive_survey_probe_reports":
 		_, err := model.Query[models.PassiveSurveyProbeReport]().WhereEq("id", recordID).Delete(ctx)
+		return err
+	case "farming_production_results":
+		_, err := model.Query[models.FarmingProductionResult]().WhereEq("id", recordID).Delete(ctx)
 		return err
 	default:
 		return fmt.Errorf("unsupported unwind table %q", table)

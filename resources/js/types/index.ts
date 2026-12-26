@@ -618,14 +618,53 @@ export interface PlayerTurnInventoryView {
     stored_external_quantity: number;
 }
 
-export interface PlayerTurnFarmingUnitView {
+export interface FarmingProductionResultView {
+    id: number;
+    nation_id: number;
+    nation_name: string;
+    entity_id: number;
+    entity_name: string;
+    entity_kind: string;
+    farming_group_id: number;
+    planet_id: number;
+    planet_orbit: number;
     tech_level: number;
     quantity: number;
+    quantity_idle: number;
+    quantity_available: number;
+    quantity_active: number;
+    fuel_twentieths: number;
+    whole_fuel_deducted: number;
+    labor_consumed: number;
+    management_consumed: number;
+    food_produced: number;
+    food_stored: number;
+    food_wasted: number;
+    note: string | null;
+}
+
+export interface FarmingProductionReview {
+    total_groups: number;
+    active_groups_count: number;
+    total_units_available: number;
+    total_units_active: number;
+    total_fuel_twentieths: number;
+    total_whole_fuel_deducted: number;
+    total_labor_consumed: number;
+    total_management_consumed: number;
+    total_food_produced: number;
+    total_food_stored: number;
+    total_food_wasted: number;
+    results: FarmingProductionResultView[];
 }
 
 export interface PlayerTurnFarmingGroupView {
+    id: number;
     number: number;
-    units: PlayerTurnFarmingUnitView[];
+    tech_level: number;
+    quantity: number;
+    quantity_idle: number;
+    quantity_available: number;
 }
 
 export interface PlayerTurnEntityView {
@@ -675,6 +714,7 @@ export interface PlayerNationTurnReport {
     summary: PlayerNationTurnSummary;
     entities: PlayerTurnEntityView[];
     order_set: OrderSet | null;
+    farming_production: FarmingProductionResultView[];
     passive_survey_probes: PassiveSurveyProbeReportView[];
     broadcasts: PlayerTurnBroadcastView[];
 }

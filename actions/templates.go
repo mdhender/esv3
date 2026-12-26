@@ -11,6 +11,7 @@ import (
 
 	"go.laravel.com/model"
 
+	"app/engine"
 	"app/models"
 )
 
@@ -74,8 +75,24 @@ type TemplateInventoryEntry struct {
 }
 
 type TemplateFarmingGroup struct {
-	No    int64                      `json:"no"`
-	Units []TemplateFarmingGroupUnit `json:"units"`
+	No        int64                      `json:"no"`
+	TechLevel int64                      `json:"tech_level,omitempty"`
+	Qty       int64                      `json:"qty,omitempty"`
+	QtyIdle   int64                      `json:"qty_idle,omitempty"`
+	Units     []TemplateFarmingGroupUnit `json:"units,omitempty"`
+}
+
+func resolveTemplateFarmingGroup(fg TemplateFarmingGroup) (techLevel, qty, qtyIdle int64, err error) {
+	if len(fg.Units) > 0 {
+		if fg.TechLevel != 0 || fg.Qty != 0 {
+			return 0, 0, 0, errors.New("cannot specify both top-level tech_level/qty and units")
+		}
+		if len(fg.Units) != 1 {
+			return 0, 0, 0, errors.New("must contain units of a single tech level")
+		}
+		return fg.Units[0].TechLevel, fg.Units[0].Qty, fg.QtyIdle, nil
+	}
+	return fg.TechLevel, fg.Qty, fg.QtyIdle, nil
 }
 
 type TemplateFarmingGroupUnit struct {
@@ -432,27 +449,28 @@ func materializeEntity(
 	sort.Slice(groups, func(i, j int) bool { return groups[i].No < groups[j].No })
 
 	for _, fg := range groups {
+		tl, qty, qtyIdle, err := resolveTemplateFarmingGroup(fg)
+		if err != nil {
+			return fmt.Errorf("resolve farming group %d for %s: %w", fg.No, name, err)
+		}
+
 		group := models.FarmingGroup{
 			EntityID:  entity.ID,
 			StartTurn: 0,
-			Number:    fg.No,
+			TechLevel: tl,
 		}
 		if err := model.Create(ctx, &group); err != nil {
-			return fmt.Errorf("create farming group %d for %s: %w", fg.No, name, err)
+			return fmt.Errorf("create farming group %d (TL-%d) for %s: %w", fg.No, tl, name, err)
 		}
 
-		units := append([]TemplateFarmingGroupUnit(nil), fg.Units...)
-		sort.Slice(units, func(i, j int) bool { return units[i].TechLevel < units[j].TechLevel })
-
-		for _, u := range units {
-			unit := models.FarmingGroupUnit{
-				FarmingGroupID: group.ID,
-				TechLevel:      u.TechLevel,
-				Quantity:       u.Qty,
-			}
-			if err := model.Create(ctx, &unit); err != nil {
-				return fmt.Errorf("create farming group %d unit TL-%d for %s: %w", fg.No, u.TechLevel, name, err)
-			}
+		state := models.FarmingGroupState{
+			FarmingGroupID: group.ID,
+			StartTurn:      0,
+			Quantity:       qty,
+			QuantityIdle:   qtyIdle,
+		}
+		if err := model.Create(ctx, &state); err != nil {
+			return fmt.Errorf("create farming group %d state for %s: %w", fg.No, name, err)
 		}
 	}
 
@@ -507,6 +525,7 @@ func validateTemplateEntity(
 	}
 
 	seenGroupNos := make(map[int64]struct{}, len(farmingGroups))
+	seenGroupTLs := make(map[int64]struct{}, len(farmingGroups))
 	groupedFarmsByTL := make(map[int64]int64)
 	for i, fg := range farmingGroups {
 		if fg.No < 1 {
@@ -517,24 +536,29 @@ func validateTemplateEntity(
 		}
 		seenGroupNos[fg.No] = struct{}{}
 
-		if len(fg.Units) == 0 {
-			return TemplateError{Message: fmt.Sprintf("%s: farming group %d must include at least one unit entry.", label, fg.No)}
+		tl, qty, qtyIdle, err := resolveTemplateFarmingGroup(fg)
+		if err != nil {
+			return TemplateError{Message: fmt.Sprintf("%s: farming group %d %s.", label, fg.No, err.Error())}
+		}
+		if tl < 1 || tl > 10 {
+			return TemplateError{Message: fmt.Sprintf("%s: farming group %d tech_level %d must be between 1 and 10.", label, fg.No, tl)}
+		}
+		if qty <= 0 {
+			return TemplateError{Message: fmt.Sprintf("%s: farming group %d qty must be positive.", label, fg.No)}
+		}
+		if qtyIdle < 0 || qtyIdle > qty {
+			return TemplateError{Message: fmt.Sprintf("%s: farming group %d qty_idle %d must be between 0 and %d.", label, fg.No, qtyIdle, qty)}
+		}
+		if _, dup := seenGroupTLs[tl]; dup {
+			return TemplateError{Message: fmt.Sprintf("%s: cannot have multiple farming groups at tech level %d.", label, tl)}
+		}
+		seenGroupTLs[tl] = struct{}{}
+
+		if !engine.FarmTechLevelAllowedOnEntityKind(kind, tl) {
+			return TemplateError{Message: fmt.Sprintf("%s: FARM-%d units are not allowed on %s entities.", label, tl, kind)}
 		}
 
-		seenTLs := make(map[int64]struct{}, len(fg.Units))
-		for _, u := range fg.Units {
-			if u.TechLevel < 1 || u.TechLevel > 10 {
-				return TemplateError{Message: fmt.Sprintf("%s: farming group %d unit tech_level %d must be between 1 and 10.", label, fg.No, u.TechLevel)}
-			}
-			if u.Qty <= 0 {
-				return TemplateError{Message: fmt.Sprintf("%s: farming group %d unit qty must be positive.", label, fg.No)}
-			}
-			if _, dup := seenTLs[u.TechLevel]; dup {
-				return TemplateError{Message: fmt.Sprintf("%s: farming group %d has duplicate tech_level %d.", label, fg.No, u.TechLevel)}
-			}
-			seenTLs[u.TechLevel] = struct{}{}
-			groupedFarmsByTL[u.TechLevel] += u.Qty
-		}
+		groupedFarmsByTL[tl] += qty
 	}
 
 	for tl, grouped := range groupedFarmsByTL {

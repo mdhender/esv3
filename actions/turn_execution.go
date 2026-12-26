@@ -568,6 +568,8 @@ func ensureTurnPhaseRows(ctx context.Context, turnID int64) (map[engine.PhaseKey
 
 func executeTurnPhase(ctx context.Context, game *models.Game, turn *models.Turn, phaseKey engine.PhaseKey) error {
 	switch phaseKey {
+	case engine.PhaseFarmingProduction:
+		return ExecuteFarmingProduction(ctx, game, turn)
 	case engine.PhasePassiveSurveyProbes:
 		return ExecutePassiveSurveyProbes(ctx, game, turn)
 	default:

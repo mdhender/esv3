@@ -70,4 +70,7 @@ var All = []db.Migration{
 	{Name: "2026_12_22_130200_create_passive_survey_probe_entities_table", Run: createPassiveSurveyProbeEntitiesTable},
 	{Name: "2026_12_22_130300_create_turn_phase_events_table", Run: createTurnPhaseEventsTable},
 	{Name: "2026_12_22_204500_rename_population_increases_phase", Run: renamePopulationIncreasesPhase},
+	{Name: "2026_12_22_222000_restructure_farming_groups_tables", Run: restructureFarmingGroupsTables},
+	{Name: "2026_12_22_222100_create_farming_production_results_table", Run: createFarmingProductionResultsTable},
+	{Name: "2026_12_22_223800_backfill_farming_group_timestamps", Run: backfillFarmingGroupTimestamps},
 }

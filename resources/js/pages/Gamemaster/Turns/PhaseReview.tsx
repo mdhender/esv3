@@ -1,13 +1,19 @@
 import { Form, Head, Link } from '@inertiajs/react';
 
 import { AppLayout } from '../../../layouts/AppLayout';
-import type { Game, PassiveSurveyProbesReview, Turn, TurnPhaseSummary } from '../../../types';
+import type { FarmingProductionReview, Game, PassiveSurveyProbesReview, Turn, TurnPhaseSummary } from '../../../types';
 
 interface PhaseReviewProps {
     game: Game;
     turn: Turn;
     phase: TurnPhaseSummary;
+    farming_production?: FarmingProductionReview | null;
     passive_survey_probes?: PassiveSurveyProbesReview | null;
+}
+
+function formatFuelTwentieths(twentieths: number): string {
+    const val = twentieths / 20;
+    return Number.isInteger(val) ? val.toLocaleString() : val.toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
 function formatEntityKind(kind: string): string {
@@ -25,7 +31,13 @@ function formatEntityKind(kind: string): string {
     }
 }
 
-export default function PhaseReview({ game, turn, phase, passive_survey_probes }: PhaseReviewProps) {
+export default function PhaseReview({
+    game,
+    turn,
+    phase,
+    farming_production,
+    passive_survey_probes,
+}: PhaseReviewProps) {
     const executionUrl = `/gamemaster/games/${game.id}/turns/${turn.id}/execution`;
     const phaseUrl = `${executionUrl}/phases/${phase.key}`;
 
@@ -107,7 +119,132 @@ export default function PhaseReview({ game, turn, phase, passive_survey_probes }
                 </div>
             </section>
 
-            {passive_survey_probes ? (
+            {farming_production ? (
+                <section className="mt-8 rounded-2xl border border-nebula/20 bg-console p-6 sm:p-8">
+                    <p className="font-mono text-xs tracking-wider text-telemetry">
+                        STAGED RESULTS // FARMING PRODUCTION
+                    </p>
+                    <h2 className="mt-2 font-display text-xl font-semibold text-starlight">
+                        Farming Group Production Summary
+                    </h2>
+
+                    <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+                        <div className="rounded-xl border border-nebula/15 bg-void/60 p-4">
+                            <p className="font-mono text-[11px] text-nebula uppercase">Active Units</p>
+                            <p className="mt-1 font-display text-2xl font-semibold text-emerald-300">
+                                {farming_production.total_units_active.toLocaleString()}
+                                <span className="ml-1.5 font-mono text-xs text-nebula">
+                                    / {farming_production.total_units_available.toLocaleString()}
+                                </span>
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-nebula/15 bg-void/60 p-4">
+                            <p className="font-mono text-[11px] text-nebula uppercase">Food Produced</p>
+                            <p className="mt-1 font-display text-2xl font-semibold text-starlight">
+                                {farming_production.total_food_produced.toLocaleString()}
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-nebula/15 bg-void/60 p-4">
+                            <p className="font-mono text-[11px] text-nebula uppercase">Food Stored</p>
+                            <p className="mt-1 font-display text-2xl font-semibold text-emerald-300">
+                                {farming_production.total_food_stored.toLocaleString()}
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-nebula/15 bg-void/60 p-4">
+                            <p className="font-mono text-[11px] text-nebula uppercase">Food Wasted</p>
+                            <p className="mt-1 font-display text-2xl font-semibold text-amber-300">
+                                {farming_production.total_food_wasted.toLocaleString()}
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-nebula/15 bg-void/60 p-4">
+                            <p className="font-mono text-[11px] text-nebula uppercase">Fuel / Labor / Mgmt</p>
+                            <p className="mt-1 font-mono text-xs text-starlight">
+                                {formatFuelTwentieths(farming_production.total_fuel_twentieths)} fuel (
+                                {farming_production.total_whole_fuel_deducted.toLocaleString()} whole)
+                            </p>
+                            <p className="mt-0.5 font-mono text-xs text-nebula">
+                                {farming_production.total_labor_consumed.toLocaleString()} labor ·{' '}
+                                {farming_production.total_management_consumed.toLocaleString()} mgmt
+                            </p>
+                        </div>
+                    </div>
+
+                    {farming_production.results.length === 0 ? (
+                        <p className="mt-6 rounded-xl border border-nebula/15 bg-void/60 px-4 py-3 text-sm text-nebula">
+                            No active farming groups were found for Turn {turn.number}.
+                        </p>
+                    ) : (
+                        <div className="mt-6 overflow-x-auto rounded-xl border border-nebula/20 bg-void/60">
+                            <table className="w-full text-left font-mono text-xs">
+                                <thead>
+                                    <tr className="border-b border-nebula/15 text-nebula">
+                                        <th className="px-4 py-3">Group</th>
+                                        <th className="px-4 py-3">Nation · Entity</th>
+                                        <th className="px-4 py-3 text-right">Active / Avail</th>
+                                        <th className="px-4 py-3 text-right">Fuel</th>
+                                        <th className="px-4 py-3 text-right">Labor / Mgmt</th>
+                                        <th className="px-4 py-3 text-right">Produced</th>
+                                        <th className="px-4 py-3 text-right">Stored</th>
+                                        <th className="px-4 py-3 text-right">Wasted</th>
+                                        <th className="px-4 py-3">Notes</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-nebula/10 text-starlight/90">
+                                    {farming_production.results.map((res) => (
+                                        <tr key={res.id}>
+                                            <td className="px-4 py-3 whitespace-nowrap">
+                                                <span className="font-semibold text-starlight">
+                                                    #{res.farming_group_id}
+                                                </span>{' '}
+                                                <span className="text-emerald-300">FARM-{res.tech_level}</span>
+                                            </td>
+                                            <td className="px-4 py-3">
+                                                <p className="text-starlight">
+                                                    {res.nation_name} · {res.entity_name}
+                                                </p>
+                                                <p className="text-[11px] text-nebula">
+                                                    {formatEntityKind(res.entity_kind)} · Orbit {res.planet_orbit}
+                                                </p>
+                                            </td>
+                                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                <span className="text-emerald-300">
+                                                    {res.quantity_active.toLocaleString()}
+                                                </span>{' '}
+                                                / {res.quantity_available.toLocaleString()}
+                                                {res.quantity_idle > 0 && (
+                                                    <span className="block text-[10px] text-nebula">
+                                                        ({res.quantity_idle.toLocaleString()} idle)
+                                                    </span>
+                                                )}
+                                            </td>
+                                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                {formatFuelTwentieths(res.fuel_twentieths)}
+                                                <span className="block text-[10px] text-nebula">
+                                                    ({res.whole_fuel_deducted.toLocaleString()} whole)
+                                                </span>
+                                            </td>
+                                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                {res.labor_consumed.toLocaleString()} /{' '}
+                                                {res.management_consumed.toLocaleString()}
+                                            </td>
+                                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                                                {res.food_produced.toLocaleString()}
+                                            </td>
+                                            <td className="px-4 py-3 text-right whitespace-nowrap text-emerald-300">
+                                                {res.food_stored.toLocaleString()}
+                                            </td>
+                                            <td className="px-4 py-3 text-right whitespace-nowrap text-amber-300">
+                                                {res.food_wasted.toLocaleString()}
+                                            </td>
+                                            <td className="px-4 py-3 text-nebula">{res.note ?? '—'}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
+                </section>
+            ) : passive_survey_probes ? (
                 <section className="mt-8 rounded-2xl border border-nebula/20 bg-console p-6 sm:p-8">
                     <p className="font-mono text-xs tracking-wider text-telemetry">
                         STAGED RESULTS // PASSIVE SURVEY PROBES

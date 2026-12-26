@@ -37,14 +37,13 @@ type PlayerTurnInventoryView struct {
 	StoredExternalQuantity int64  `json:"stored_external_quantity"`
 }
 
-type PlayerTurnFarmingUnitView struct {
-	TechLevel int64 `json:"tech_level"`
-	Quantity  int64 `json:"quantity"`
-}
-
 type PlayerTurnFarmingGroupView struct {
-	Number int64                       `json:"number"`
-	Units  []PlayerTurnFarmingUnitView `json:"units"`
+	ID                int64 `json:"id"`
+	Number            int64 `json:"number"`
+	TechLevel         int64 `json:"tech_level"`
+	Quantity          int64 `json:"quantity"`
+	QuantityIdle      int64 `json:"quantity_idle"`
+	QuantityAvailable int64 `json:"quantity_available"`
 }
 
 type PlayerTurnEntityView struct {
@@ -94,6 +93,7 @@ type PlayerNationTurnReport struct {
 	Summary             PlayerNationTurnSummary        `json:"summary"`
 	Entities            []PlayerTurnEntityView         `json:"entities"`
 	OrderSet            *models.OrderSet               `json:"order_set"`
+	FarmingProduction   []FarmingProductionResultView  `json:"farming_production"`
 	PassiveSurveyProbes []PassiveSurveyProbeReportView `json:"passive_survey_probes"`
 	Broadcasts          []PlayerTurnBroadcastView      `json:"broadcasts"`
 }
@@ -174,6 +174,11 @@ func LoadPlayerTurnReport(
 		orderSetByNation[os.NationID] = &os
 	}
 
+	farmingByNation, err := LoadFarmingProductionForNations(ctx, game.ID, turn.ID, turn.Number, nationIDs)
+	if err != nil {
+		return nil, err
+	}
+
 	passiveByNation, err := loadPlayerTurnPassiveProbes(ctx, turn.ID, nationIDs, entityNamesByNation)
 	if err != nil {
 		return nil, err
@@ -188,6 +193,10 @@ func LoadPlayerTurnReport(
 		entities := entitiesByNation[nation.ID]
 		if entities == nil {
 			entities = []PlayerTurnEntityView{}
+		}
+		farmingProd := farmingByNation[nation.ID]
+		if farmingProd == nil {
+			farmingProd = []FarmingProductionResultView{}
 		}
 		passive := passiveByNation[nation.ID]
 		if passive == nil {
@@ -236,6 +245,7 @@ func LoadPlayerTurnReport(
 			Summary:             summary,
 			Entities:            entities,
 			OrderSet:            orderSet,
+			FarmingProduction:   farmingProd,
 			PassiveSurveyProbes: passive,
 			Broadcasts:          broadcasts,
 		})
@@ -444,41 +454,45 @@ func loadPlayerTurnEntities(
 	fgRows, err := model.Query[models.FarmingGroup]().
 		WhereIn("entity_id", ownedEntityIDs).
 		WhereLe("start_turn", turnNumber).
-		With("units").
-		OrderByDesc("start_turn").
-		OrderBy("number").
 		OrderBy("id").
 		Get(ctx)
 	if err != nil {
 		return nil, nil, fmt.Errorf("load farming groups for turn report: %w", err)
 	}
-	latestFGTurn := make(map[int64]int64)
+	fgIDs := make([]int64, 0, len(fgRows))
+	for _, fg := range fgRows {
+		fgIDs = append(fgIDs, fg.ID)
+	}
+	latestFGState := make(map[int64]models.FarmingGroupState, len(fgIDs))
+	if len(fgIDs) > 0 {
+		fgStateRows, err := model.Query[models.FarmingGroupState]().
+			WhereIn("farming_group_id", fgIDs).
+			WhereLe("start_turn", turnNumber).
+			OrderByDesc("start_turn").
+			OrderByDesc("id").
+			Get(ctx)
+		if err != nil {
+			return nil, nil, fmt.Errorf("load farming group states for turn report: %w", err)
+		}
+		for _, gs := range fgStateRows {
+			if _, seen := latestFGState[gs.FarmingGroupID]; !seen {
+				latestFGState[gs.FarmingGroupID] = gs
+			}
+		}
+	}
 	fgsByEntity := make(map[int64][]PlayerTurnFarmingGroupView)
 	for _, fg := range fgRows {
-		if prevTurn, ok := latestFGTurn[fg.EntityID]; ok {
-			if fg.StartTurn < prevTurn {
-				continue
-			}
-		} else {
-			latestFGTurn[fg.EntityID] = fg.StartTurn
+		gs := latestFGState[fg.ID]
+		if gs.Quantity <= 0 {
+			continue
 		}
-
-		units := make([]PlayerTurnFarmingUnitView, 0, len(fg.Units))
-		for _, u := range fg.Units {
-			if u.Quantity <= 0 {
-				continue
-			}
-			units = append(units, PlayerTurnFarmingUnitView{
-				TechLevel: u.TechLevel,
-				Quantity:  u.Quantity,
-			})
-		}
-		sort.Slice(units, func(i, j int) bool {
-			return units[i].TechLevel < units[j].TechLevel
-		})
 		fgsByEntity[fg.EntityID] = append(fgsByEntity[fg.EntityID], PlayerTurnFarmingGroupView{
-			Number: fg.Number,
-			Units:  units,
+			ID:                fg.ID,
+			Number:            fg.Number(),
+			TechLevel:         fg.TechLevel,
+			Quantity:          gs.Quantity,
+			QuantityIdle:      gs.QuantityIdle,
+			QuantityAvailable: gs.QuantityAvailable(),
 		})
 	}
 

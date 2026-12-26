@@ -39,7 +39,7 @@ type PhaseDefinition struct {
 }
 
 var turnPhases = []PhaseDefinition{
-	{Sequence: 1, Key: PhaseFarmingProduction, Name: "Farming Production", Description: "Farming production is calculated."},
+	{Sequence: 1, Key: PhaseFarmingProduction, Name: "Farming Production", Description: "Farming production is calculated.", IsImplemented: true},
 	{Sequence: 2, Key: PhaseMiningProduction, Name: "Mining Production", Description: "Mining production is calculated."},
 	{Sequence: 3, Key: PhaseManufacturingProduction, Name: "Manufacturing Production", Description: "Manufacturing production is calculated."},
 	{Sequence: 4, Key: PhaseCombat, Name: "Combat Orders", Description: "Combat orders are executed."},

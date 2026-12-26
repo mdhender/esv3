@@ -104,7 +104,10 @@ func TestGamemasterTemplateLibraryLifecycleAndValidation(t *testing.T) {
 		`{"version":1,"ships":[{"no":1,"tech_level":1,"inventory":{"BOGUS":{"qty_stored":1}}}]}`,
 		`{"version":1,"ships":[{"no":1,"tech_level":1,"inventory":{"FARM":{"qty_assembled":1}}}]}`,
 		`{"version":1,"ships":[{"no":1,"tech_level":1,"inventory":{"MTL":{"qty_stored_external":5}}}]}`,
-		`{"version":1,"ships":[{"no":1,"tech_level":1,"inventory":{"FARM-10":{"qty_assembled":10}},"farming_groups":[{"no":1,"units":[{"qty":11,"tech_level":10}]}]}]}`,
+		`{"version":1,"ships":[{"no":1,"tech_level":1,"inventory":{"FARM-10":{"qty_assembled":10}},"farming_groups":[{"no":1,"tech_level":10,"qty":11}]}]}`,
+		`{"version":1,"ships":[{"no":1,"tech_level":1,"inventory":{"FARM-5":{"qty_assembled":10}},"farming_groups":[{"no":1,"tech_level":5,"qty":5}]}]}`,
+		`{"version":1,"ships":[{"no":1,"tech_level":1,"inventory":{"FARM-10":{"qty_assembled":10}},"farming_groups":[{"no":1,"tech_level":10,"qty":5},{"no":2,"tech_level":10,"qty":5}]}]}`,
+		`{"version":1,"ships":[{"no":1,"tech_level":1,"inventory":{"FARM-10":{"qty_assembled":10}},"farming_groups":[{"no":1,"tech_level":10,"qty":5,"qty_idle":6}]}]}`,
 	}
 	for i, bad := range badPayloads {
 		client.ActingAs(&gm).
@@ -338,7 +341,7 @@ func TestNationTemplateAssignmentFreezingAndAssetMaterialization(t *testing.T) {
 	// Verify materialized entities for Nation 1 (1 ship from g2 template).
 	n1States, err := model.Query[models.EntityState]().
 		WhereEq("nation_id", nations[0].ID).
-		With("entity.populations", "entity.inventories.item_type", "entity.farming_groups.units").
+		With("entity.populations", "entity.inventories.item_type", "entity.farming_groups.states").
 		Get(client.Context())
 	if err != nil {
 		t.Fatalf("load nation 1 entity states: %v", err)
@@ -362,14 +365,16 @@ func TestNationTemplateAssignmentFreezingAndAssetMaterialization(t *testing.T) {
 			turn0Inventories++
 		}
 	}
-	if turn0Inventories != 13 {
-		t.Fatalf("expected 13 Turn 0 inventory rows on ship, got %d", turn0Inventories)
+	if turn0Inventories != 14 {
+		t.Fatalf("expected 14 Turn 0 inventory rows on ship, got %d", turn0Inventories)
 	}
-	if len(shipState.Entity.FarmingGroups) != 1 || len(shipState.Entity.FarmingGroups[0].Units) != 1 {
-		t.Fatalf("expected 1 farming group with 1 unit row, got %+v", shipState.Entity.FarmingGroups)
+	if len(shipState.Entity.FarmingGroups) != 1 || len(shipState.Entity.FarmingGroups[0].States) != 1 {
+		t.Fatalf("expected 1 farming group with 1 state row, got %+v", shipState.Entity.FarmingGroups)
 	}
-	if shipState.Entity.FarmingGroups[0].Units[0].Quantity != 100000 || shipState.Entity.FarmingGroups[0].Units[0].TechLevel != 10 {
-		t.Fatalf("unexpected farming group unit: %+v", shipState.Entity.FarmingGroups[0].Units[0])
+	if shipState.Entity.FarmingGroups[0].TechLevel != 10 ||
+		shipState.Entity.FarmingGroups[0].States[0].Quantity != 24000 ||
+		shipState.Entity.FarmingGroups[0].States[0].QuantityIdle != 24000 {
+		t.Fatalf("unexpected farming group: %+v state=%+v", shipState.Entity.FarmingGroups[0], shipState.Entity.FarmingGroups[0].States[0])
 	}
 
 	// Verify materialized entities for Nation 2 (1 ship at ring 3, 1 open surface colony at ring 1, 1 orbital colony at ring 2).
